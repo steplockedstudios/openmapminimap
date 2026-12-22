@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenMap - MiniMap for WoW Forever</title>
+<meta name="description" content="OpenMap's painted map on your minimap in WoW Forever. Zoom out more than 20 times as far as the game does, drag to look around, and make it any size, shape and colour. Try it on this page.">
+<meta name="theme-color" content="#17181b">
+<link rel="canonical" href="https://steplockedstudios.github.io/openmapminimap/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://steplockedstudios.github.io/openmapminimap/">
+<meta property="og:title" content="OpenMap - MiniMap for WoW Forever">
+<meta property="og:description" content="OpenMap's painted map on your minimap. Try it right on the page.">
+<meta property="og:image" content="https://steplockedstudios.github.io/openmapminimap/img/card.jpg">
+<meta property="og:image:width" content="953">
+<meta property="og:image:height" content="500">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/favicon.png">
+<link rel="preload" as="image" href="img/map/all.webp" fetchpriority="high">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-part="start" data-side="right">
+<a class="skip" href="#story">Skip to the features</a>
+
+<header class="top">
+	<a class="brand" href="#start"><img src="img/favicon.png" alt="" width="36" height="36"><span>OpenMap - MiniMap<small>The OpenMap Companion!</small></span></a>
+	<nav aria-label="Page">
+		<button type="button" id="menuOpen" aria-expanded="false" aria-controls="parts"><svg viewBox="0 0 20 16" aria-hidden="true"><path d="M0 1h20v2H0zM0 7h20v2H0zM0 13h20v2H0z"/></svg><span>Features</span></button>
+		<div class="parts" id="parts" hidden>
+			<div>
+				<b>The Map</b>
+				<a href="#zoom">Zoom Far Out<small>Over 20 times as far as the game</small></a>
+				<a href="#ground">Painted or Real<small>Blend in the real terrain</small></a>
+				<a href="#zones">Zone Levels<small>Borders coloured for your level</small></a>
+				<a href="#dungeon">Dungeon Maps<small>The room you're in, lit up</small></a>
+			</div>
+			<div>
+				<b>Your Look</b>
+				<a href="#shape">Size and Shape<small>Square, round, wide or tall</small></a>
+				<a href="#borders">Borders and Colours<small>Any colour, any thickness</small></a>
+				<a href="#frames">Frames<small>Runestone, Serpent and Kraken</small></a>
+				<a href="#friends">UI Addons<small>EllesmereUI, DaylightUI, FlareUI</small></a>
+			</div>
+			<div>
+				<b>In Use</b>
+				<a href="#pins">Find What You Need<small>Nearest inn, mailbox, waypoints</small></a>
+				<a href="#buttons">Addon Buttons<small>In a tray or round the edge</small></a>
+				<a href="#more">And More<small>Drawings, trails, rares, fading</small></a>
+				<a href="#alongside">Other Addons<small>The ones it gets on with</small></a>
+			</div>
+			<div class="rest">
+				<b>This Page</b>
+				<a href="#yours">Your Minimap</a>
+				<a href="#controls">Controls</a>
+				<a href="#install">Install</a>
+			</div>
+		</div>
+		<a href="#frames">Frames</a>
+		<a href="#friends">UI Addons</a>
+		<a href="#yours">Your Minimap</a>
+		<a href="#controls">Controls</a>
+		<a href="#install">Install</a>
+	</nav>
+	<a class="button slim" href="https://www.curseforge.com/wow/addons/openmap-minimap-the-openmap-companion">Download</a>
+</header>
+
+<canvas id="world" aria-hidden="true"></canvas>
+<div class="shade" aria-hidden="true"></div>
+<div class="mood" aria-hidden="true"><i data-of="runestone"></i><i data-of="serpent"></i><i data-of="kraken"></i></div>
+
+<main>
+<div class="stage">
+	<canvas id="air" aria-hidden="true"></canvas>
+	<div class="mapside" id="mapside">
+		<canvas id="strip" aria-hidden="true"></canvas>
+		<div class="mapbox" id="mapbox">
+			<canvas id="map" tabindex="0" role="application" aria-label="A minimap you can try. Arrow keys look around, plus and minus zoom, Escape comes back to you."></canvas>
+			<div class="zoomers" id="zoomers">
+				<button type="button" id="in" aria-label="Zoom in"><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M6.500 1h4v5.500H16v4h-5.500V16h-4v-5.500H1v-4h5.500z"/></svg></button>
+				<button type="button" id="out" aria-label="Zoom out"><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M1 6.500h15v4H1z"/></svg></button>
+			</div>
+			<div class="tip" id="tip" hidden></div>
+			<div class="menu" id="menu" role="menu" aria-label="Find the nearest" hidden></div>
+		</div>
+		<p class="hint" id="hint" aria-live="polite">Scroll over it to zoom. Drag it to look around.</p>
+	</div>
+
+	<div class="story" id="story">
+		<section class="scene first" id="start" data-scene="start">
+			<h1>OpenMap's painted map, on your minimap</h1>
+			<p class="lead">The same painted world as OpenMap's map, with the game's live markers on top. Zoom out to see the whole region, drag to look around, and make it any size, shape and colour you like.</p>
+			<p class="go">
+				<a class="button" href="https://www.curseforge.com/wow/addons/openmap-minimap-the-openmap-companion">Get it on CurseForge</a>
+				<span>For WoW Forever</span>
+			</p>
+		</section>
+
+		<section class="scene flip" id="zoom" data-scene="zoom">
+			<h2>Zoom far out</h2>
+			<p>The mouse wheel keeps going where the game's minimap stops, out to 5,000 yards on every side of you. That's more than 20 times as far. Your arrow stays clear, and your party shows in their class colours, with an arrow on the edge for anyone off the map.</p>
+			<div class="panel">
+				<label class="slider" for="yards"><span>Zoom</span><output id="yardsOut" for="yards">1,000 yards across</output></label>
+				<input type="range" id="yards" min="0" max="100" value="30">
+				<p class="times" id="times"></p>
+				<button type="button" class="key" id="peek">Hold to peek</button>
+				<p class="small">In game, Peek is a key you hold: glide out, let go, and you're back.</p>
+			</div>
+		</section>
+
+		<section class="scene" id="ground" data-scene="terrain">
+			<h2>Painted, real, or both</h2>
+			<p>Keep OpenMap's painted map, blend the game's real terrain into it, or switch to Terrain View and see the actual ground, however far out you are.</p>
+			<div class="panel">
+				<label class="slider" for="terrain"><span>Real terrain</span><output id="terrainOut" for="terrain">100</output></label>
+				<input type="range" id="terrain" min="0" max="100" step="1" value="100">
+			</div>
+		</section>
+
+		<section class="scene flip" id="shape" data-scene="shape">
+			<h2>Any size, any shape</h2>
+			<p>Drag its edge to resize it, the way you would a window. Have it square or round, as wide or as tall as you like, with the zone bar straight, curved round the top, or gone.</p>
+			<div class="panel">
+				<div class="row"><span class="label">Shape</span><div class="choices" id="shapes" role="group" aria-label="Shape"></div></div>
+				<div class="row"><span class="label">Zone bar</span><div class="choices" id="bars" role="group" aria-label="Zone bar"></div></div>
+				<div class="ticks">
+					<label class="tick" for="rounded"><input type="checkbox" id="rounded" checked><span>Rounded corners</span></label>
+					<label class="tick" for="turn"><input type="checkbox" id="turn"><span>Turn the map as you turn</span></label>
+					<label class="tick" for="coords"><input type="checkbox" id="coords"><span>Coordinates</span></label>
+					<label class="tick" for="day"><input type="checkbox" id="day"><span>24-hour clock</span></label>
+				</div>
+			</div>
+		</section>
+
+		<section class="scene" id="borders" data-scene="borders">
+			<h2>Any colour, any thickness</h2>
+			<p>Polished metal or glossy glass, in whatever colour you pick, from a hairline to a heavy ring. Prefer the classics? The original WoW ring and WoW Forever's own bronze one are in there too.</p>
+			<div class="panel">
+				<div class="choices" id="kinds" role="group" aria-label="Border"></div>
+				<div class="paint" id="paint">
+					<div class="field" id="field" role="slider" tabindex="0" aria-label="Border colour: left and right for how strong, up and down for how bright" aria-valuetext=""><i></i></div>
+					<input type="range" id="hue" min="0" max="360" step="1" aria-label="Hue">
+					<div class="mix">
+						<div class="quick" id="quick" role="group" aria-label="Ready-made colours"></div>
+						<label class="code" for="code"><span>#</span><input id="code" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Colour code"></label>
+					</div>
+					<label class="slider" for="thick"><span>Border thickness</span><output id="thickOut" for="thick">100</output></label>
+					<input type="range" id="thick" min="50" max="250" step="25" value="100">
+				</div>
+			</div>
+		</section>
+
+		<section class="scene show" id="frames" data-scene="frames">
+			<div class="pin"><div class="showcase">
+				<div class="intro">
+					<h2>Frames with character</h2>
+					<p>Three of them, each round and square, with a zone bar to match.</p>
+				</div>
+				<button type="button" class="other" id="otherL"><canvas aria-hidden="true"></canvas><span></span></button>
+				<div class="now">
+					<p class="framename" id="frameName" aria-live="polite">Runestone</p>
+					<p id="frameWords"></p>
+					<div class="choices" id="frameshape" role="group" aria-label="Frame shape"></div>
+				</div>
+				<button type="button" class="other" id="otherR"><canvas aria-hidden="true"></canvas><span></span></button>
+			</div></div>
+		</section>
+
+		<section class="scene flip" id="pins" data-scene="pins">
+			<h2>Find what you need</h2>
+			<p>Right-click the minimap for the nearest flight master, inn, mailbox and more, with how far it is and how long it'll take. Ctrl + click sets a waypoint anywhere, and it clears itself when you get there. The areas for your quests are drawn right on the map, however far out you go.</p>
+			<div class="panel">
+				<div class="finder" id="finder" role="group" aria-label="Find the nearest"></div>
+				<button type="button" class="key" id="place" aria-pressed="false">Place a waypoint</button>
+				<div class="ticks">
+				<label class="tick" for="areas"><input type="checkbox" id="areas" checked><span>Quest areas</span></label>
+				<label class="tick" for="steps"><input type="checkbox" id="steps" checked><span>Your trail</span></label>
+				</div>
+			</div>
+		</section>
+
+		<section class="scene" id="zones" data-scene="zones">
+			<h2>See trouble coming</h2>
+			<p>Zone borders can take the quest colours for your level, so you know where to go next and where not to. Walk into somewhere well above you and you get a warning in chat.</p>
+			<div class="panel">
+				<label class="slider" for="level"><span>Your level</span><output id="levelOut" for="level">22</output></label>
+				<input type="range" id="level" min="1" max="60" step="1" value="22">
+				<ul class="ranges" id="ranges"></ul>
+				<p class="chat" id="chat" aria-live="polite"></p>
+			</div>
+		</section>
+
+		<section class="scene flip" id="dungeon" data-scene="dungeon">
+			<h2>Dungeon maps, room by room</h2>
+			<p>Scroll out inside a dungeon and its map is on your minimap, with the room you're in lit up. As you move on, it follows. Caves and mines have theirs too.</p>
+			<div class="panel">
+				<div class="row"><span class="label">Scarlet Monastery</span><div class="choices" id="wings" role="group" aria-label="Wing"></div></div>
+				<div class="row"><span class="label">Walk into</span><div class="choices" id="rooms" role="group" aria-label="Room"></div></div>
+			</div>
+		</section>
+
+		<section class="scene" id="buttons" data-scene="buttons">
+			<h2>Addon buttons, tidied up</h2>
+			<p>Fold your other addons' buttons away into a tray that opens from the minimap's corner, or line them up round the edge, where they show only while your mouse is near.</p>
+			<div class="panel">
+				<div class="ticks">
+					<label class="tick" for="layTray"><input type="radio" name="lay" id="layTray" checked><span>In a tray</span></label>
+					<label class="tick" for="layRound"><input type="radio" name="lay" id="layRound"><span>Round the edge</span></label>
+				</div>
+				<div class="set" id="trayset">
+					<button type="button" class="key" id="trayOpen">Close the tray</button>
+					<div class="row"><span class="label">Its button's corner</span><div class="choices" id="trayCorner" role="group" aria-label="Tray button's corner"></div></div>
+					<div class="row"><span class="label">Opens to</span><div class="choices" id="traySide" role="group" aria-label="Tray opens to"></div></div>
+				</div>
+				<div class="set" id="roundset" hidden>
+				<label class="tick" for="always"><input type="checkbox" id="always" checked><span>Always show them</span></label>
+				<label class="slider" for="gap"><span>Distance from the map's edge</span><output id="gapOut" for="gap">18</output></label>
+				<input type="range" id="gap" min="18" max="40" step="1" value="18">
+				</div>
+			</div>
+		</section>
+	</div>
+</div>
+
+<section class="band more" id="more">
+	<h2>And there's more in it</h2>
+	<div class="tiles">
+		<figure><canvas data-tile="zooms" role="img" aria-label="The map zooming out as you mount up, and back in"></canvas><figcaption><b>Zooms for you</b>Out when you mount up or take a flight, and back to the zoom you like after you look around.</figcaption></figure>
+		<figure><canvas data-tile="drawn" role="img" aria-label="An arrow, a ring and a raid mark drawn on the map"></canvas><figcaption><b>Your OpenMap drawings</b>Lines, arrows, rings and raid marks you draw on OpenMap show on the minimap too, with your own pins.</figcaption></figure>
+		<figure><canvas data-tile="dark" role="img" aria-label="Darkened land clearing as you explore it"></canvas><figcaption><b>Unexplored land</b>Shown, darkened, or hidden until you find it. Move over this one to explore.</figcaption></figure>
+		<figure><canvas data-tile="trail" role="img" aria-label="A dotted trail with herbs, ore and a chest along it"></canvas><figcaption><b>Your trail and gathering spots</b>Where you've walked, and every herb, vein and chest you've gathered from.</figcaption></figure>
+		<figure><canvas data-tile="rare" role="img" aria-label="A rare marked on the map, and an arrow on the edge to your corpse"></canvas><figcaption><b>Rares, treasures and your corpse</b>All across the map, with an arrow on the edge when your body is off it.</figcaption></figure>
+		<figure><canvas data-tile="fades" role="img" aria-label="A minimap fading as you move and coming back in a fight"></canvas><figcaption><b>Fades when you want it to</b>Its own opacity for standing still, moving and fighting, and it can let clicks through to the game.</figcaption></figure>
+	</div>
+	<ul>
+		<li><b>Townsfolk.</b> Innkeepers, mailboxes, vendors, bankers, trainers and more, tidied into one row in a busy town.</li>
+		<li><b>Dungeon entrances and transport.</b> Boats, zeppelins, flight masters and every dungeon's door, with its name and how far it is.</li>
+		<li><b>A clock that knows the resets.</b> Server or local time, with how long until the daily and weekly resets.</li>
+		<li><b>Everything has its place.</b> Clock, mail, tracking and calendar in the bar, in a corner, outside the map, or hidden.</li>
+		<li><b>Keys and controllers.</b> Zoom, look around, find the nearest and open the tray from keys or a controller's buttons.</li>
+		<li><b>Profiles.</b> Whole sets of settings to switch between in a click, for each character or all of them.</li>
+	</ul>
+</section>
+
+<section class="friends" id="friends">
+	<div class="head">
+		<h2>Their look, this map inside</h2>
+		<p>Full integration with EllesmereUI, DaylightUI and FlareUI. Keep their frames, their clock and their colours, with everything that makes this map great inside: OpenMap's painted map, zoom far out, drag to look around, your pins and your quest areas.</p>
+	</div>
+	<div class="trio">
+		<figure><canvas data-suite="ellesmere" role="img" aria-label="EllesmereUI's minimap with OpenMap's painted map in it"></canvas><figcaption><b>EllesmereUI</b>Its clean black edge, clock and zone name.</figcaption></figure>
+		<figure><canvas data-suite="daylight" role="img" aria-label="DaylightUI's Info Panel with OpenMap's painted map in it"></canvas><figcaption><b>DaylightUI</b>Its Info Panel, gold and bags included.</figcaption></figure>
+		<figure><canvas data-suite="flare" role="img" aria-label="FlareUI's minimap with OpenMap's painted map in it"></canvas><figcaption><b>FlareUI</b>Its bronze frame, header and sundial.</figcaption></figure>
+	</div>
+	<div class="all3">
+		<label class="slider" for="zoomAll"><span>Zoom all three</span><output id="zoomAllOut" for="zoomAll"></output></label>
+		<input type="range" id="zoomAll" min="0" max="100" value="20">
+		<p class="small">Or drag and scroll on any of them.</p>
+	</div>
+</section>
+
+<section class="band two" id="controls">
+	<div>
+		<h2>Controls</h2>
+		<dl>
+			<dt>Mouse wheel</dt><dd>Zoom in and out</dd>
+			<dt>Drag</dt><dd>Look around, then click to come back to you</dd>
+			<dt>Ctrl + click</dt><dd>Set a waypoint, and again to clear it</dd>
+			<dt>Right-click</dt><dd>Find the nearest</dd>
+			<dt>Shift + click</dt><dd>Open OpenMap's world map at you, or put a map pin's link in chat</dd>
+			<dt>Shift + drag</dt><dd>Move the minimap</dd>
+			<dt>Drag an edge</dt><dd>Resize it, or hold Alt and drag anywhere on it</dd>
+			<dt>Drag a button</dt><dd>Move an addon button round the edge</dd>
+		</dl>
+	</div>
+	<div>
+		<h2 id="alongside">Happily alongside</h2>
+		<p>Questie and QuestieDB, GatherMate2, TomTom, RareScanner, DungeonJournal, Quest Completist, Shortest Path Forever, Polestar and MinimapButtonButton.</p>
+	</div>
+</section>
+
+<section class="yours" id="yours">
+	<div class="inner">
+		<canvas id="minePic" width="600" height="600" role="img" aria-label="The minimap as you've set it up on this page"></canvas>
+		<div>
+			<h2>Take yours into the game</h2>
+			<p>This is the minimap you've made here, and these are the settings that give it to you in game.</p>
+			<div class="recipe" id="recipe"></div>
+			<p class="small">They're under Esc, Options, AddOns, OpenMap - MiniMap.</p>
+		</div>
+	</div>
+</section>
+
+<section class="install" id="install">
+	<div class="last">
+	<h2>Install it</h2>
+	<ol>
+		<li>Install <a href="https://www.curseforge.com/wow/addons/openmap">OpenMap</a> from CurseForge. The painted map comes from there.</li>
+		<li>Install <a href="https://www.curseforge.com/wow/addons/openmap-minimap-the-openmap-companion">OpenMap - MiniMap</a> the same way.</li>
+		<li>Log in. Your minimap is ready, and its settings are under Esc, Options, AddOns, or type <kbd>/omm</kbd>.</li>
+	</ol>
+	<p class="go"><a class="button" href="https://www.curseforge.com/wow/addons/openmap-minimap-the-openmap-companion">Get it on CurseForge</a></p>
+	<p class="small">Changed your mind? Disable the addon and the game's own minimap is back exactly as it was.</p>
+	</div>
+</section>
+</main>
+
+<footer>
+	<p>OpenMap - MiniMap by Steplocked Studios. All rights reserved.</p>
+	<p>World of Warcraft, its maps and its art belong to Blizzard Entertainment, Inc. This addon and this page are not made or endorsed by Blizzard Entertainment or by OpenMap's authors. EllesmereUI, DaylightUI and FlareUI belong to their own authors; they're drawn here to show how they look with this map inside.</p>
+</footer>
+
+<script src="world.js"></script>
+<script src="frame.js"></script>
+<script src="minimap.js"></script>
+<script src="air.js"></script>
+<script src="tiles.js"></script>
+<script src="friends.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>
