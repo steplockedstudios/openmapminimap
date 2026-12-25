@@ -115,7 +115,7 @@ main, footer { transition: opacity .3s; }
 [data-part=frames] .hint { visibility: hidden; }
 [data-part=frames] .mapbox::before { opacity: 1; inset: -30%; }.mapbox::before { content: ""; position: absolute; inset: -16%; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgb(8 9 11 / .8) 55%, transparent), radial-gradient(closest-side, var(--glow, #000), transparent); opacity: .6; }
 /* (nothing shows until the map has loaded, and then it all comes in together) */
-.live:not(.here) .mapbox, .live:not(.here) .hint { opacity: 0; }
+.live:not(.here) .mapbox, .live:not(.here) .hint, .live:not(.here) #world, .live:not(.here) #strip { opacity: 0; transition: none; }
 .mapbox { position: relative; width: min(100%, calc(100vh - var(--head) - 52px), var(--big, 780px)); aspect-ratio: 1; }
 #map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
 #map:active { cursor: grabbing; }

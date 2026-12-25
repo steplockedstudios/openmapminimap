@@ -37,7 +37,7 @@ let hintUp = -1;
 const BIGGEST = 2.4;     // on a large screen the minimap and its buttons grow to this and no further
 let room = 280;          // the units across the box, at the closest a look is seen
 const SIZES = { square: [310, 310], round: [310, 310], wide: [340, 206], tall: [206, 330] };
-let mine = false, footsteps = true, yards = CALM ? 1000 : FAR, wanted = 1000, peeking = false, turning = false, turn = 0, always = false, areas = true;
+let mine = false, footsteps = true, yards = 1000, wanted = 1000, peeking = false, turning = false, turn = 0, always = false, areas = true;
 let waypoint = null, placing = false, scene = "start", hover = false, pointer = null, C = 500, dpr = 1, geo = null, M = null;
 const trail = [];
 // the frames' own part: each has its place in the world and its light. The look you came with is put aside
@@ -531,16 +531,16 @@ new IntersectionObserver(l => { ending = l[0].isIntersecting; document.body.clas
 // the light a border throws behind the minimap
 const GLOW = { kraken: "#9a45ff", serpent: "#c99a2e", runestone: "#59b4ff", dark: "#000000", none: "#000000" };
 function glow() { document.body.style.setProperty("--glow", GLOW[look.border] || look.colour); }
-// the first moment: the whole screen is the painted world, and it draws in to your minimap
+// the first moment, once the map has loaded: it all fades in a little close, and draws back to its place in
+// one move. Nothing else moves the zoom until then (step)
 let arrived = false;
 function arrive() {
 	arrived = true;
 	document.body.classList.add("here");
-	if (CALM || scrollY > 40) return;
-	const slow = { duration: 1700, easing: "cubic-bezier(.3, .75, .15, 1)" };
-	box.animate([{ transform: "scale(3.4)" }, { transform: "none" }], slow);
-	for (const n of [world, strip]) n.animate([{ opacity: 1 }, { opacity: 1, offset: .25 }, {}], slow);
-	document.querySelectorAll(".shade, .scene.first").forEach(n => n.animate([{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1 }], { duration: 1500, easing: "ease-out" }));
+	if (CALM) return;
+	for (const n of [box, world, strip]) n.animate([{ opacity: 0 }, {}], { duration: 700, easing: "ease-out" });
+	if (scrollY > 40) return;
+	box.animate([{ transform: "scale(1.6)" }, { transform: "none" }], { duration: 1700, easing: "cubic-bezier(.3, .6, .15, 1)" });
 	document.querySelector(".hint").animate([{ opacity: 0 }, { opacity: 0, offset: .8 }, { opacity: 1 }], 2000);
 }
 
@@ -589,7 +589,7 @@ function step(dt, now) {
 	if (Math.abs(real - ground) > .003) { ground = CALM ? real : lerp(ground, real, 1 - Math.pow(.06, dt)); dirty = true; } else if (ground !== real) { ground = real; dirty = true; }
 	if (Math.abs(coloured - tint) > .01) { tint = CALM ? coloured : lerp(tint, coloured, 1 - Math.pow(.02, dt)); dirty = true; } else tint = coloured;
 	look.tray = tray.on && scene === "buttons" ? tray : null;
-	if (Math.abs(goal - yards) > .5) { yards = CALM ? goal : Math.exp(lerp(Math.log(yards), Math.log(goal), 1 - Math.pow(.012, dt))); if (Math.abs(goal - yards) < 1) yards = goal; dirty = true; }
+	if (Math.abs(goal - yards) > .5) { yards = CALM || !arrived ? goal : Math.exp(lerp(Math.log(yards), Math.log(goal), 1 - Math.pow(.012, dt))); if (Math.abs(goal - yards) < 1) yards = goal; dirty = true; }
 	// flying over the land from one frame's place to the next
 	if (fly) {
 		fly.t = CALM ? 1 : Math.min(1, fly.t + dt / 1.5);
@@ -601,7 +601,7 @@ function step(dt, now) {
 	// the look: its size and colours glide, the rest dissolves
 	const want = layout();
 	if (want.up !== hintUp) hint.style.setProperty("--up", (hintUp = want.up) + "px");
-	const snap = CALM || !geo || (drag && drag.edge);
+	const snap = CALM || !arrived || !geo || (drag && drag.edge);
 	if (snap) { if (!geo || Object.keys(want).some(k => want[k] !== geo[k])) dirty = true; geo = want; }
 	else for (const k in want) {
 		const near = k === "u" ? .002 : .15;
