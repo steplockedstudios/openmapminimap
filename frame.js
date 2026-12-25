@@ -6,47 +6,54 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 
 const BAR = 23, CURVED = 18, ICON = 18, STEP = 33, BUTTON = 15.5, CORNER = .16, DARK_LINE = 3;
-const REACH = 60 / 480, INSET = 10 / 480, FIT = 1 + REACH, CUT = 320 / 1440;
+const REACH = 60 / 480, INSET = 10 / 480, CUT = 320 / 1440;
 const TRAY = { columns: 4, cell: 34, toggle: 18, held: 7 };
 const PLATE = "rgb(18 14 10)";
 const STRIP = { w: 1104, h: 288, across: 1080, side: 12, edge: 19, line: 28 };
+// a drawn frame's measures, as the addon has them: `bar` its zone bar's picture, `fit` the square picture's plain parts, which
+// repeat along a wide or tall map, `lights` what glows on it, `dye` its coloured part's colour to start with
+const CARVED = { drawn: true, clear: .024, reach: .25, stick: .36, barAt: .25, bar: { w: 1120, h: 350, across: 1080, side: 20, edge: 30, line: 48, foot: 22, own: true } };
+const sculpted = (name, foot, room, o) => ({ name, drawn: true, under: true, scale: 1.55, inset: .04, lights: 1, barLights: 1, bar: { w: 1401.6, h: 460.8, across: 1080, side: 160.8, edge: 95.76, line: 40.8, foot, room, own: true }, ...o });
 const BORDERS = {
 	dark: { name: "Default" },
 	metallic: { name: "Metallic", framed: true, pale: .45, lift: 0 },
 	jewel: { name: "Glossy", framed: true, pale: .95, lift: .22 },
 	none: { name: "None" },
-	runestone: { name: "Runestone", drawn: true, clear: 10 / 480 },
-	serpent: { name: "Serpent", drawn: true, clear: 15 / 480 },
-	kraken: { name: "Kraken", drawn: true, clear: 20 / 480, under: true, at: 10 / 480, arms: .236, head: [.26, .468] }
+	runestone: { name: "Runestone", drawn: true, clear: 10 / 480, lights: 1, barLights: 1, fit: { x: [.2578, .4688], y: [.2188, .4883] } },
+	serpent: { name: "Serpent", drawn: true, clear: 15 / 480, lights: 1, barLights: 1, fit: { x: [.2031, .3203], y: [.2773, .4805] } },
+	kraken: { name: "Kraken", drawn: true, clear: 20 / 480, under: true, barAt: 10 / 480, arms: .236, head: [.26, .468], lights: 1, fit: { x: [.2695, .3398], y: [.2617, .4805] } },
+	ornate: { ...CARVED, name: "Ornate Ivory", dye: "#1fbd82", lights: [["dye", .85], ["#f5e6c2", .38]], fit: { x: [.26, .34], y: [.26, .34], on: true } },
+	vintage: { ...CARVED, name: "Vintage", dye: "#14a899", lights: [["dye", .72]], fit: { x: [.3016, .4467], y: [.3016, .4467], on: true } },
+	ent: sculpted("Forest Ent", 47, 0, { barAt: .148, clear: { round: .085, low: .135, square: .08 }, stick: { round: .28, square: .35 }, head: [.4, .52], ends: [40.8, 240], fit: { x: [.229, .2968, .2, .3129, 1], y: [.2935, .429, .2, .4452, 1] } }),
+	skeletal: sculpted("Skeletal", 20, 0, { barAt: .14, clear: { round: .06, square: .05 }, stick: { round: .242, square: .372 }, head: [.512, .5], fit: { x: [.2254, .3284, .2252, .3355, 1], y: [.3647, .4677, .229, .4935, 1] } }),
+	bloodthorn: sculpted("Bloodthorn", 40, 0, { barAt: .13, clear: { round: .08, square: .06 }, stick: { round: .3, square: .33 }, head: [.43, .366], fit: { x: [.2419, .3581, .2226, .3613, 1], y: [.3161, .4323, .2226, .4613, 1] } }),
+	clockwork: sculpted("Clockwork", 38, 22, { barAt: .144, clear: { round: .06, square: .07 }, stick: { round: .242, square: .242 }, head: [.38, .475], fit: { x: [.229, .3065, .2226, .3129, 1], y: [.2548, .4097, .2484, .4226, 2] } }),
+	scarab: sculpted("Scarab", 38, 10, { barAt: .142, clear: { round: .105, square: .11 }, stick: { round: .213, square: .182 }, head: [.21, .533], fit: { x: [.2097, .3, .2032, .3, 1], y: [.2645, .4452, .2097, .4645, 2] } }),
+	watcher: sculpted("Watcher", 62, 10, { barAt: .126, clear: { round: .06, square: .06 }, stick: { round: .304, square: .36 }, head: [.25, .342], fit: { x: [.2226, .3387, .2097, .3452, 1], y: [.3032, .4194, .2097, .4677, 1] } })
 };
 
 /* ---- the look, worked out ---- */
 // the map's own size for a look: a drawn frame's outer edge is the size, its map inside that
 function sizeOf(look) {
-	const drawn = BORDERS[look.border].drawn;
-	if (look.shape === "round" || (drawn && look.w === look.h)) {
-		const s = Math.min(look.w, look.h) / (drawn ? FIT : 1);
-		return [s, s];
-	}
-	return [look.w, look.h];
+	const b = BORDERS[look.border], short = Math.min(look.w, look.h), long = look.shape === "round" ? short : Math.max(look.w, look.h);
+	const k = b.drawn ? 1 + (b.reach || REACH) * short / long : 1;
+	return look.shape === "round" ? [short / k, short / k] : [look.w / k, look.h / k];
 }
 // a look on a map w by h: which border and bar it really has there, and how far each reaches
 function measure(look, w, h) {
-	const round = look.shape === "round";
-	let border = look.border;
-	// (a drawn frame is round or square: any other shape has the default border)
-	if (BORDERS[border].drawn && !round && look.w !== look.h) border = "dark";
-	const b = BORDERS[border], drawn = !!b.drawn, hw = w / 2, hh = h / 2;
+	const round = look.shape === "round", border = look.border;
+	const b = BORDERS[border], drawn = !!b.drawn, hw = w / 2, hh = h / 2, short = Math.min(hw, hh);
 	const bar = look.bar === "curved" && (!round || drawn) ? "straight" : look.bar;
 	const plate = bar === "straight" || bar === "curved", shown = bar !== "hidden";
 	const share = b.framed ? 5 / 256 * look.thick / 100 : 7.5 / 256;
-	const m = { round, border, b, drawn, bar, plate, shown, w, h, hw, hh, share, under: !!b.under, reach: 0, band: 0, up: 0, r: 0, inside: false, strip: null, gap: look.gap };
+	const m = { round, border, b, drawn, bar, plate, shown, w, h, hw, hh, share, short, under: !!b.under, reach: 0, band: 0, up: 0, r: 0, inside: false, strip: null, gap: look.gap };
 	if (drawn) {
-		m.reach = hw * REACH; m.clear = hw * b.clear; m.inside = !round && plate;
-		if (m.inside) m.up = BAR + hw * INSET;
+		const clear = b.clear[look.shape] ?? b.clear;
+		m.reach = short * (b.reach || REACH); m.clear = short * clear; m.low = short * (round && b.clear.low || clear); m.inside = !round && plate;
+		if (m.inside) m.up = BAR + short * (b.inset || INSET);
 		else if (round && plate) {
-			const out = hw * FIT, k = 2 * out / STRIP.across;
-			m.strip = { k, out, line: STRIP.line * k, at: hw * (b.at ?? REACH) };
+			const as = b.bar || STRIP, out = hw * (1 + (b.reach || REACH)), k = 2 * out / as.across;
+			m.strip = { k, out, as, line: as.line * k, at: hw * (b.barAt ?? REACH) };
 		}
 	} else if (!round && look.rounded) {
 		const framed = b.framed || border === "dark", bars = framed && plate;
@@ -55,16 +62,16 @@ function measure(look, w, h) {
 	} else if (b.framed) { m.band = share * Math.min(w, h); if (!round && plate) m.up = BAR + m.band; }
 	else if (border === "dark") { if (round) m.band = share * w; else m.reach = DARK_LINE; }
 	// how far it all goes past the map's edge, the addon buttons round it too
-	const past = drawn ? hw * Math.max(REACH, round && b.arms || 0) : 0, ring = past + m.gap + 16;
-	let over = m.strip ? m.strip.at + m.strip.line * 2 + BAR + STRIP.edge * m.strip.k
-		: m.inside ? m.up + m.reach : m.up ? m.up
+	const past = drawn ? Math.max(m.reach, short * (b.stick?.[look.shape] ?? b.stick ?? (round && b.arms || 0))) : 0, ring = past + m.gap + 16;
+	let over = m.strip ? m.strip.at + m.strip.line * 2 + BAR + (m.strip.as.foot || m.strip.as.edge) * m.strip.k
+		: m.inside ? m.up + past : m.up ? m.up
 		: shown ? (bar === "curved" ? CURVED : BAR) + (round ? 0 : m.reach) + (drawn ? m.reach : 0)
 		: round ? (drawn ? past : 0) + BAR : m.reach;
 	if (drawn && !m.inside && !m.strip) over = Math.max(over, m.reach);
-	const far = Math.max(ring, b.head ? hh * b.head[1] + 2 : 0);
-	m.past = past; m.over = over; m.other = Math.max(past, b.head ? hh * b.head[1] : 0, m.reach);
+	const far = Math.max(ring, b.head ? short * b.head[1] + 2 : 0), wide = m.strip ? Math.max(past, m.strip.out - hw + (b.ends ? m.strip.as.side : m.strip.as.foot || 0) * m.strip.k) : past;
+	m.past = past; m.over = over; m.other = Math.max(past, b.head ? short * b.head[1] : 0, m.reach);
 	m.coords = look.coords ? (m.under ? hh + over + 9 : hh + Math.max(m.reach, past) + 13) : 0;
-	const slack = look.bare ? 3 : drawn ? 12 : 6, e = look.tray || look.bare ? { l: past + slack, r: past + slack, t: m.under ? m.other + 3 : over + slack, b: (m.under ? over : m.other) + slack }
+	const slack = look.bare ? 3 : drawn ? 12 : 6, e = look.tray || look.bare ? { l: wide + slack, r: wide + slack, t: m.under ? m.other + 3 : over + slack, b: (m.under ? over : m.other) + slack }
 		: { l: ring, r: ring, t: m.under ? far : over + 2, b: m.under ? over + 2 : far };
 	if (look.tray) {
 		const t = m.tray = trayAt(m, look.tray.corner, look.tray.side);
@@ -122,7 +129,7 @@ function slots(m) {
 		at = s => { const p = up(s); return [p[0], p[1] * flip]; };
 	}
 	const n = Math.max(1, Math.floor(length / STEP) + 1), taken = [];
-	if (m.b.head) { const h = m.hh * m.b.head[1]; taken.push([0, -(m.hh + h / 2), m.hh * m.b.head[0], h / 2]); }
+	if (m.b.head) { const h = m.short * m.b.head[1]; taken.push([0, -(m.hh + h / 2), m.short * m.b.head[0], h / 2]); }
 	for (const z of zoomers(m)) taken.push([z[0], z[1], 9, 7]);
 	if (m.coords) taken.push([0, m.coords, 34, 6]);
 	for (let i = 0; i < n; i++) {
@@ -157,7 +164,7 @@ function zoomers(m) {
 	if (m.round) {
 		const cx = mx * m.hw / k, cy = my * m.hh / k;
 		let pull = 1;
-		if (m.drawn) for (let i = 0; i < 50 && !pair.every(p => Math.hypot(pull * cx + p[0] - mx, pull * cy + p[1] - my) + 10.5 <= m.hw - m.clear); i++) pull -= .02;
+		if (m.drawn) for (let i = 0; i < 50 && !pair.every(p => Math.hypot(pull * cx + p[0] - mx, pull * cy + p[1] - my) + 10.5 <= m.hw - m.low); i++) pull -= .02;
 		return pair.map(p => [pull * cx + p[0] - mx, pull * cy + p[1] - my]);
 	}
 	const inX = m.drawn ? m.clear : m.band, inY = m.under && m.inside ? 0 : inX;
@@ -216,6 +223,86 @@ function trace(c, o) {
 	if (o.circle) c.arc(0, 0, o.circle, 0, TAU); else c.roundRect(o.x0, o.y0, o.x1 - o.x0, o.y1 - o.y0, o.r);
 }
 function lineColour(m, look) { return css(toward(rgb(look.colour), 255, m.b.lift)); }
+
+/* ---- a drawn frame ---- */
+// Where each part of a picture goes along a side `long` as drawn, `extra` longer on the map: [from, to (shares of the
+// picture), where it starts, where it ends]. Its plain part repeats, turned over each time (`on`: as it is), so
+// nothing on it is ever stretched. With its unit known: as many more of them as come nearest, what's left shared out
+function cuts([a, b, from, to, count], on, long, extra) {
+	const out = []; let at = 0;
+	const put = (p, q, len) => { if (Math.abs(q - p) > 1e-6) { out.push([p, q, at, at + len]); at += len; } };
+	if (extra < .01) return [[0, 1, 0, long + extra]];
+	if (count) {
+		const more = extra / 2 / long, unit = (b - a) / count, units = clamp(Math.floor((b - a + more) / unit + .5), 1, 15 * count);
+		const k = (to - from + more) / (to - from + (units - count) * unit), rest = units % count, half = [[0, from, 1], [from, a, k], [a, a + rest * unit, k]];
+		for (let i = 0; i < (units - rest) / count; i++) half.push([a, b, k]);
+		half.push([b, to, k]);
+		for (const [p, q, s] of half) put(p, q, (q - p) * long * s);
+		put(to, 1 - to, (1 - 2 * to) * long);
+		for (const [p, q, s] of half.reverse()) put(1 - q, 1 - p, (q - p) * long * s);
+		return out;
+	}
+	const plain = (b - a) * long, times = (plain + extra / 2) / plain, n = Math.min(15, on ? Math.floor(times + .5) : 1 + 2 * Math.floor(times / 2)), each = (plain + extra / 2) / n;
+	const run = (p, q) => { for (let i = 0; i < n; i++) if (on || i % 2 === 0) put(p, q, each); else put(q, p, each); };
+	put(0, a, a * long); run(a, b); put(b, 1 - b, (1 - 2 * b) * long); run(1 - b, 1 - a); put(1 - a, 1, a * long);
+	return out;
+}
+// part of a picture, on the screen's own pixels so nothing shows between it and the next
+function patch(c, p, [u0, u1, x0, x1], [v0, v1, y0, y1]) {
+	const t = c.getTransform(), l = Math.round(t.a * x0 + t.e), r = Math.round(t.a * x1 + t.e), top = Math.round(t.d * y0 + t.f), low = Math.round(t.d * y1 + t.f), w = p.width, h = p.height;
+	if (r <= l || low <= top) return;
+	c.save(); c.setTransform(u1 < u0 ? -1 : 1, 0, 0, v1 < v0 ? -1 : 1, u1 < u0 ? r : l, v1 < v0 ? low : top);
+	c.drawImage(p, Math.min(u0, u1) * w, Math.min(v0, v1) * h, Math.abs(u1 - u0) * w, Math.abs(v1 - v0) * h, 0, 0, r - l, low - top); c.restore();
+}
+// one of a frame's pictures, round the map and the bar inside it
+function drawSkin(c, m, p) {
+	const b = m.b, S = 2 * m.short, size = S * (b.scale || 1.5), out = (size - S) / 2, x = -m.hw - out, up = m.inside ? m.up : 0, y = -m.hh - out - (m.under ? 0 : up), wide = m.w - S, tall = m.h - S + up;
+	const known = b.fit.x.length > 2, put = ([p0, p1, a, z], o) => [p0, p1, o + a, o + z];
+	let cols, rows;
+	if (!m.round && (Math.abs(wide) + Math.abs(m.h - S) > .5 || m.inside && known)) { cols = cuts(b.fit.x, b.fit.on, size, wide); rows = cuts(b.fit.y, b.fit.on, size, tall); }
+	else { cols = [[0, 1, 0, size]]; rows = up ? [[0, CUT, 0, size * CUT], [CUT, 1 - CUT, size * CUT, size * (1 - CUT) + up], [1 - CUT, 1, size * (1 - CUT) + up, size + up]] : [[0, 1, 0, size]]; }
+	const middle = q => Math.min(q[0], q[1]) >= .25 && Math.max(q[0], q[1]) <= .75;
+	for (const col of cols) for (const row of rows) if (cols.length === 1 || !middle(col) || !middle(row)) patch(c, p, put(col, x), put(row, y));
+}
+// its zone bar's: two halves, meeting along the panel's middle
+function drawStrip(c, m, p) {
+	const { k, out, line, at, as } = m.strip, top = m.under ? m.hh + at + line : -m.hh - at - line - BAR, mid = top + BAR / 2;
+	const over = (as.edge + as.line) * k, part = Math.min(.5, (as.edge + as.line + BAR / 2 / k) / as.h), across = [0, 1, -out - as.side * k, out + as.side * k];
+	patch(c, p, across, [1 - part, 1, mid, top + BAR + over]); patch(c, p, across, [0, part, top - over, mid]);
+}
+// what stands at the bar's ends: drawn for the right one, turned over for the left
+function drawEnds(c, m, p) {
+	const { k, out, line, at } = m.strip, [past, size] = m.b.ends.map(v => v * k), y = (m.under ? 1 : -1) * (m.hh + at + line + BAR / 2), high = [0, 1, y - size / 2, y + size / 2];
+	patch(c, p, [0, 1, out + past - size / 2, out + past + size / 2], high); patch(c, p, [1, 0, -out - past - size / 2, -out - past + size / 2], high);
+}
+// a picture in greys, in a colour
+const dyed = new WeakMap();
+function inColour(p, colour) {
+	const key = colour.map(Math.round).join(), was = dyed.get(p);
+	if (was && was.key === key) return was.cv;
+	const cv = was ? was.cv : document.createElement("canvas"), q = cv.getContext("2d"); cv.width = p.width; cv.height = p.height;
+	q.drawImage(p, 0, 0); q.globalCompositeOperation = "multiply"; q.fillStyle = css(colour); q.fillRect(0, 0, cv.width, cv.height);
+	q.globalCompositeOperation = "destination-in"; q.drawImage(p, 0, 0); dyed.set(p, { key, cv });
+	return cv;
+}
+const dyeOf = (m, look) => m.b.dye && rgb(look.dyes?.[m.border] || m.b.dye);
+// the light on it, added over all the rest
+function drawGlow(c, m, look, pic) {
+	const lights = m.b.lights;
+	if (!lights) return false;
+	const each = (part, draw, many) => { for (let i = 0; i < (Array.isArray(many) ? many.length : 1); i++) {
+		const p = pic(`frames/${m.border}-${part}-glow${Array.isArray(many) ? i + 1 : ""}.webp`);
+		if (!p) continue;
+		const [of, much] = Array.isArray(many) ? many[i] : [];
+		draw(c, m, of ? inColour(p, (of === "dye" ? dyeOf(m, look) : rgb(of)).map(v => v * much)) : p);
+	} };
+	c.save(); c.globalCompositeOperation = "lighter";
+	each(m.round ? "round" : "square", drawSkin, lights);
+	if (m.strip && (m.b.barLights || m.b.dye)) each("bar", drawStrip, m.b.dye ? lights : 1);
+	if (m.strip && m.b.ends) each("ends", drawEnds, 1);
+	c.restore();
+	return true;
+}
 
 /* ---- the zone bar ---- */
 // (the game's own pictures for these two, drawn ones until they've loaded)
@@ -299,15 +386,13 @@ function drawOver(c, m, look, zone, time, pic, px) {
 	const o = block(m), flip = m.under ? 1 : -1;
 	if (m.drawn) {
 		if (m.inside) { const y = m.under ? m.hh - .5 : -m.hh - m.up; c.fillStyle = PLATE; c.fillRect(-m.hw, y, m.w, m.up + .5); }
-		const p = pic(`frames/${m.border}-${m.round ? "round" : "square"}.webp`), s = m.w * 1.5, x = -s / 2;
-		if (p && !m.inside) c.drawImage(p, x, x, s, s);
-		else if (p) {
-			// (round map and bar together: its corners as drawn, its straight sides as long as it takes)
-			const y = x - (m.under ? 0 : m.up), high = s * CUT, ph = p.height, pw = p.width;
-			c.drawImage(p, 0, 0, pw, ph * CUT, x, y, s, high);
-			c.drawImage(p, 0, ph * CUT, pw, ph * (1 - 2 * CUT), x, y + high - .2, s, s + m.up - 2 * high + .4);
-			c.drawImage(p, 0, ph * (1 - CUT), pw, ph * CUT, x, y + s + m.up - high, s, high);
-		}
+		// (its picture, its coloured part over that; a bar with a crest of its own lies under the frame, any other over it)
+		const shape = m.round ? "round" : "square", dye = dyeOf(m, look);
+		const both = (part, draw) => { const p = pic(`frames/${m.border}-${part}.webp`), q = dye && pic(`frames/${m.border}-${part}-dye.webp`); if (p) draw(c, m, p); if (p && q) draw(c, m, inColour(q, dye)); };
+		const strip = () => { if (m.strip) both("bar", drawStrip); if (m.strip && m.b.ends) { const p = pic(`frames/${m.border}-ends.webp`); if (p) drawEnds(c, m, p); } };
+		if (m.b.bar) strip();
+		both(shape, drawSkin);
+		if (!m.b.bar) strip();
 	} else if (m.b.framed) {
 		const tint = rgb(look.colour), gloss = toward(tint, 255, m.b.pale);
 		drawBand(c, px, o, m.band, (t, lit) => shade(m.border, tint, gloss, t, lit));
@@ -325,14 +410,8 @@ function drawOver(c, m, look, zone, time, pic, px) {
 	const bare = !m.plate || m.border === "none", edge = m.hh * flip;
 	if (m.bar === "curved") curvedBar(c, m, look, zone, time);
 	else if (m.strip) {
-		const { k, out, line, at } = m.strip, top = m.under ? m.hh + at + line : -m.hh - at - line - BAR, p = pic(`frames/${m.border}-bar.webp`);
-		if (p) {
-			// (its two halves, meeting along the panel's middle)
-			const over = (STRIP.edge + STRIP.line) * k, part = Math.min(.5, (STRIP.edge + STRIP.line + BAR / 2 / k) / STRIP.h), x = -out - STRIP.side * k, w = 2 * -x, h = over + BAR / 2;
-			c.drawImage(p, 0, p.height * (1 - part), p.width, p.height * part, x, top + BAR / 2 - .3, w, h + .3);
-			c.drawImage(p, 0, 0, p.width, p.height * part, x, top - over, w, h);
-		}
-		pieces(c, m, -out, out, top + BAR / 2, 3 + line, zone, time, false);
+		const { k, out, line, at, as } = m.strip;
+		pieces(c, m, -out, out, (m.under ? 1 : -1) * (m.hh + at + line + BAR / 2), 3 + line + (as.room || 0) * k, zone, time, false);
 	} else if (m.bar === "straight" || m.bar === "text") {
 		const y = m.inside ? edge + flip * BAR / 2 : edge + flip * ((m.reach || 0) + BAR / 2), x = m.hw + (m.inside ? 0 : m.reach);
 		if (m.round && m.plate && m.border !== "none") {
@@ -371,5 +450,5 @@ function drawToggle(c, [x, y], open) {
 // how far in from the map's edge its markers stay
 const clearIn = m => m.drawn ? m.clear : m.band;
 
-return { BORDERS, TRAY, drawCoords, drawToggle, PLATE, BUTTON, BAR, sizeOf, measure, slots, arrange, zoomers, drawUnder, drawOver, block, trace, inCorners, clearIn, SERIF, rgb, css, shade, toward };
+return { BORDERS, TRAY, drawCoords, drawToggle, PLATE, BUTTON, BAR, sizeOf, measure, slots, arrange, zoomers, drawUnder, drawOver, drawGlow, block, trace, inCorners, clearIn, SERIF, rgb, css, shade, toward };
 })();

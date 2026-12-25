@@ -32,7 +32,7 @@ const player = { x: W.start[0], y: W.start[1], a: Math.PI / 2, route: [], wait: 
 const pan = { x: 0, y: 0, until: 0 };
 // (the addon's own settings as it's installed, to start with)
 const FRESH = { w: 198, h: 198, rounded: false, border: "dark", colour: "#f5c55a", thick: 100, bar: "straight", gap: 18, coords: false };
-const look = { shape: "square", ...FRESH, tray: null };
+const look = { shape: "square", ...FRESH, tray: null, dyes: {} };
 let hintUp = -1;
 const BIGGEST = 2.4;     // on a large screen the minimap and its buttons grow to this and no further
 let room = 280;          // the units across the box, at the closest a look is seen
@@ -40,12 +40,20 @@ const SIZES = { square: [310, 310], round: [310, 310], wide: [340, 206], tall: [
 let mine = false, footsteps = true, yards = 1000, wanted = 1000, peeking = false, turning = false, turn = 0, always = false, areas = true;
 let waypoint = null, placing = false, scene = "start", hover = false, pointer = null, C = 500, dpr = 1, geo = null, M = null;
 const trail = [];
-// the frames' own part: each has its place in the world and its light. The look you came with is put aside
+// the frames' own part: each has its place in the world, the light it throws and the light over the world behind it. The look you came with is put aside
 // for it (`kept`) unless you pick one here (`chosen`); `home` is where you were walking
 const SHOW = {
-	runestone: { at: [2176, 1812], words: "Carved stone, with runes that glow in the snow." },
-	serpent: { at: [3150, 2010], words: "A scaled serpent, its tail in its own mouth." },
-	kraken: { at: [1840, 1672], words: "Up from the deep, its arms around your map." }
+	runestone: { at: [2176, 1812], glow: "#59b4ff", mood: ["#a9cdf2", "#4f7db4", "#14233a"], words: "Carved stone, with runes that glow in the snow." },
+	serpent: { at: [3150, 2010], glow: "#c99a2e", mood: ["#ffd98a", "#b9782a", "#2c1707"], words: "Golden scales that shimmer, its tail in its own mouth." },
+	kraken: { at: [1840, 1672], glow: "#9a45ff", mood: ["#a88bf0", "#4a3690", "#0c0a26"], words: "Up from the deep, its arms around your map." },
+	ent: { at: [1530, 1960], glow: "#5fae3a", mood: ["#c3d98a", "#4f7a35", "#0f1d0d"], words: "The old forest, awake: leaves, roots and glowing mushrooms." },
+	skeletal: { at: [1436, 1338], glow: "#4fd0e6", mood: ["#b9dbdc", "#4a6f78", "#0c171b"], words: "A spine and ribs round your map, a horned skull on top." },
+	bloodthorn: { at: [2280, 1020], glow: "#d0203a", mood: ["#f0a3a0", "#96303c", "#22070d"], words: "Roses in full bloom on a ring of thorns." },
+	clockwork: { at: [2190, 2290], glow: "#e0a24a", mood: ["#f0cf98", "#96683a", "#1f140b"], words: "Brass cogs and glowing glass, wound by a clock." },
+	scarab: { at: [3110, 2500], glow: "#ffb52e", mood: ["#ffe3a0", "#c08a35", "#0e2438"], words: "A sacred scarab lifts the sun on wings of blue and gold." },
+	watcher: { at: [3510, 1150], glow: "#e0562e", mood: ["#eba58c", "#7d3340", "#1b0912"], words: "It has eyes all the way round, and they're all on you." },
+	ornate: { at: [1922, 1372], glow: "dye", mood: ["#efe6cf", "#7d8a72", "#141d18"], words: "Carved ivory, with a ring in any colour you like." },
+	vintage: { at: [2010, 2210], glow: "dye", mood: ["#e9d9b4", "#7a8a78", "#1a1a16"], words: "Old scrollwork, its paint in any colour you like." }
 }, ORDER = Object.keys(SHOW);
 let kept = null, chosen = false, stepAt = -1, home = null, fly = null;
 let terrain = 100, ground = 0, level = 22, day = false;      // the terrain scene's slider and how much of it shows now, your level, a 24-hour clock
@@ -430,15 +438,21 @@ function drawButtons(c) {
 /* ---- a frame of it ---- */
 // the frame's two layers, under and over the map, drawn again only when something about them changes
 const layers = [document.createElement("canvas"), document.createElement("canvas")];
+const lit = $("lit");
 let layerKey = "", old = null, oldAt = 0;
 const paint = { colour: F.rgb(look.colour), thick: look.thick };
 const hex = c => "#" + c.map(v => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0")).join("");
 function frameLayers() {
 	const g = geo, now = new Date(), time = (day ? now.getHours() : now.getHours() % 12 || 12) + ":" + String(now.getMinutes()).padStart(2, "0"), zone = den.on ? [roomOf()[0], "#ffc62e"] : zoneAt(me());
 	const l = { ...look, colour: hex(paint.colour), thick: paint.thick };
-	const key = [g.w, g.h, g.u, g.cx, g.cy, C, dpr, l.shape, l.rounded, l.border, l.colour, l.thick, l.bar, l.gap, time, zone[0], loaded].join();
+	const key = [g.w, g.h, g.u, g.cx, g.cy, C, dpr, l.shape, l.rounded, l.border, l.colour, l.thick, l.bar, l.gap, l.dyes[l.border], time, zone[0], loaded].join();
 	if (key === layerKey) return;
 	layerKey = key;
+	// (its light is a picture of its own over the map, brought up and down by the page's styles)
+	const small = Math.round(canvas.width / 2), k = g.u * dpr / 2;
+	if (lit.width !== small) lit.width = lit.height = small;
+	const q = lit.getContext("2d"); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, small, small); q.setTransform(k, 0, 0, k, g.cx * dpr / 2, g.cy * dpr / 2);
+	lit.hidden = !F.drawGlow(q, M, l, pic);
 	layers.forEach((cv, i) => {
 		if (cv.width !== canvas.width) cv.width = cv.height = canvas.width;
 		const c = cv.getContext("2d"), px = g.u * dpr;
@@ -476,6 +490,7 @@ function dissolve() {
 	if (CALM || !geo) return;
 	const c = document.createElement("canvas"); c.width = c.height = canvas.width; c.getContext("2d").drawImage(canvas, 0, 0);
 	old = c; oldAt = 1; dirty = true;
+	lit.parentNode.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], 800);
 }
 
 /* ---- the world behind the page ---- */
@@ -529,8 +544,8 @@ function behind() {
 }
 new IntersectionObserver(l => { ending = l[0].isIntersecting; document.body.classList.toggle("ending", ending); }, { rootMargin: "0px 0px -35% 0px" }).observe($("install"));
 // the light a border throws behind the minimap
-const GLOW = { kraken: "#9a45ff", serpent: "#c99a2e", runestone: "#59b4ff", dark: "#000000", none: "#000000" };
-function glow() { document.body.style.setProperty("--glow", GLOW[look.border] || look.colour); }
+const colourNow = () => BORDERS[look.border].dye ? look.dyes[look.border] || BORDERS[look.border].dye : look.colour;
+function glow() { const g = SHOW[look.border]?.glow; document.body.style.setProperty("--glow", look.border === "dark" || look.border === "none" ? "#000000" : g && g !== "dye" ? g : colourNow()); }
 // the first moment, once the map has loaded: it all fades in a little close, and draws back to its place in
 // one move. Nothing else moves the zoom until then (step)
 let arrived = false;
@@ -659,7 +674,8 @@ new IntersectionObserver(l => {
 	const inside = den.on; den.on = false;
 	for (let i = 0; i < 40; i++) step(.05, performance.now());
 	old = null;
-	recipe(); draw(); den.on = inside; dirty = true; mineCard.width = mineCard.height = canvas.width; mineCard.getContext("2d").drawImage(canvas, 0, 0);
+	recipe(); draw(); den.on = inside; dirty = true; mineCard.width = mineCard.height = canvas.width; const c = mineCard.getContext("2d"); c.drawImage(canvas, 0, 0);
+	if (!lit.hidden) { c.globalCompositeOperation = "lighter"; c.globalAlpha = .7; c.drawImage(lit, 0, 0, canvas.width, canvas.height); }
 }).observe(mineCard);
 new ResizeObserver(() => {
 	C = box.clientWidth; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = canvas.height = Math.round(C * dpr); geo = null; dirty = true;
@@ -696,7 +712,7 @@ function edgeAt(p, touch) {
 	const X = M.hw + past, T = M.hh + (M.under ? past : Math.max(M.up, M.plate && !M.drawn ? F.BAR : 0) + past), B = M.hh + (M.under ? M.up : 0) + past;
 	if (Math.abs(x) > X + tol || y < -T - tol || y > B + tol) return null;
 	const ex = X - Math.abs(x) < tol ? Math.sign(x) : 0, ey = y + T < tol ? -1 : B - y < tol ? 1 : 0;
-	return ex || ey ? { all: M.drawn, x: ex, y: ey } : null;
+	return ex || ey ? { x: ex, y: ey } : null;
 }
 function cursorFor(p) {
 	if (placing) return "crosshair";
@@ -863,8 +879,6 @@ function choice(parent, get, value, act, ...inner) {
 function change(to) {
 	const before = [look.shape, look.border, look.rounded, look.bar, shapeOf()].join();
 	Object.assign(look, to);
-	// (a drawn frame is round or square: any other shape has the default border, and it takes a square)
-	if (drawnNow() && look.shape !== "round" && look.w !== look.h) { if (to.border) look.w = look.h = 310; else look.border = "dark"; }
 	if ([look.shape, look.border, look.rounded, look.bar, shapeOf()].join() !== before) dissolve();
 	sync(); glow(); dirty = true;
 }
@@ -873,36 +887,63 @@ for (const [k, name] of [["square", "Square"], ["round", "Round"], ["wide", "Wid
 const barNow = () => look.bar === "curved" && (look.shape !== "round" || drawnNow()) ? "straight" : look.bar;
 const bars = [["straight", "Straight"], ["curved", "Curved"], ["text", "Text only"], ["hidden", "Hidden"]].map(([k, name]) => choice($("bars"), barNow, k, v => change({ bar: v }), name));
 for (const k of ["dark", "metallic", "jewel", "none"]) choice($("kinds"), () => look.border, k, v => change({ border: v }), BORDERS[k].name);
-// the frame that's on, large, and the other two at its sides
+// the frame that's on, large, the ones before and after it at its sides, and all of them in a row under it
+const wrap = i => ORDER[(i + ORDER.length) % ORDER.length], moods = [...document.querySelectorAll(".mood i")];
 const others = [$("otherL"), $("otherR")].map(b => ({ b, cv: b.querySelector("canvas"), name: b.querySelector("span"), key: "", kind: "" }));
 function showFrame(kind, shape) {
-	const [w, h] = SIZES[shape];
-	change({ shape, w, h, border: kind, bar: "straight" });
-	document.body.dataset.frame = kind;
+	const [w, h] = SIZES[shape], [near, mid, far] = SHOW[kind].mood;
+	change({ shape: shape === "round" ? shape : "square", w, h, border: kind, bar: "straight" });
+	if (document.body.dataset.frame !== kind) {
+		document.body.dataset.frame = kind;
+		// (the light over the world: the next one comes up over the last)
+		moods.reverse();
+		moods[0].style.background = `radial-gradient(ellipse at 50% 53%, ${near}, ${mid} 42%, ${far} 88%)`; moods[0].classList.add("on"); moods[1].classList.remove("on");
+		document.body.style.setProperty("--mood", `radial-gradient(ellipse at 50% 51%, ${near}, ${mid} 46%, ${far} 96%)`);
+	}
 	$("frameName").textContent = BORDERS[kind].name; $("frameWords").textContent = SHOW[kind].words;
 	const i = ORDER.indexOf(kind);
-	others.forEach((o, n) => { o.kind = ORDER[(i + (n ? 1 : 2)) % 3]; o.name.textContent = BORDERS[o.kind].name; o.b.setAttribute("aria-label", `Show the ${BORDERS[o.kind].name} frame`); if (!CALM) o.cv.animate([{ opacity: 0, transform: `translateX(${n ? 60 : -60}px) scale(.86)` }, {}], { duration: 700, easing: "cubic-bezier(.2, .8, .3, 1)" }); });
+	others.forEach((o, n) => { o.kind = wrap(i + (n ? 1 : -1)); o.name.textContent = BORDERS[o.kind].name; o.b.setAttribute("aria-label", `Show the ${BORDERS[o.kind].name} frame`); if (!CALM) o.cv.animate([{ opacity: 0, transform: `translateX(${n ? 60 : -60}px) scale(.86)` }, {}], { duration: 700, easing: "cubic-bezier(.2, .8, .3, 1)" }); });
 	if (!waypoint) fly = { from: me(), to: SHOW[kind].at, t: 0 };
+	// (its button in the row, brought to the row's middle where the row is longer than the screen)
+	const row = $("allframes"), b = row.children[i];
+	row.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - row.clientWidth / 2, behavior: CALM ? "auto" : "smooth" });
+	$("framedye").hidden = !BORDERS[kind].dye;
+	fitFrame();
 }
-for (const o of others) o.b.onclick = () => { mine = chosen = true; kept = null; showFrame(o.kind, look.shape); };
+// the frame as large as fits between the words over it and under it
+function fitFrame() {
+	if (PHONE.matches) return;
+	const show = document.querySelector(".showcase"), top = show.firstElementChild, low = show.querySelector(".now"), from = top.offsetTop + top.offsetHeight, to = low.offsetTop, side = box.parentNode;
+	const size = Math.min(to - from - 14, side.offsetWidth * .98), k = size / box.offsetWidth, middle = (from + to) / 2 - (box.offsetTop + box.offsetHeight / 2);
+	document.body.style.setProperty("--fit", k.toFixed(4)); document.body.style.setProperty("--lift", Math.round(middle) + "px");
+}
+addEventListener("resize", () => { if (scene === "frames") fitFrame(); });
+for (const o of others) o.b.onclick = () => { mine = chosen = true; kept = null; showFrame(o.kind, shapeOf()); };
+for (const k of ORDER) {
+	const img = new Image(72, 72), b = choice($("allframes"), () => look.border, k, () => { chosen = true; kept = null; showFrame(k, shapeOf()); }, img);
+	img.alt = ""; img.loading = "lazy"; img.src = `img/frames/${k}-thumb.webp`; b.setAttribute("aria-label", BORDERS[k].name); b.title = BORDERS[k].name;
+	b.onpointerenter = b.onfocus = () => { pic(`frames/${k}-${look.shape}.webp`); if (look.shape === "round") pic(`frames/${k}-bar.webp`); };
+}
 // scrolling through it steps from one to the next, until you pick one yourself
 function showcase() {
-	const r = $("frames").getBoundingClientRect(), i = clamp(Math.floor((innerHeight * (PHONE.matches ? .63 : .5) - r.top) / r.height * 3), 0, 2);
-	if (!chosen && i !== stepAt) { stepAt = i; showFrame(ORDER[i], look.shape === "square" && stepAt >= 0 && drawnNow() ? "square" : "round"); }
+	// (on a phone the last has had its turn before the words start to scroll away)
+	const r = $("frames").getBoundingClientRect(), line = innerHeight * (PHONE.matches ? .63 : .5), long = PHONE.matches ? r.height + line - innerHeight : r.height, i = clamp(Math.floor((line - r.top) / long * ORDER.length), 0, ORDER.length - 1);
+	if (!chosen && i !== stepAt) { stepAt = i; showFrame(ORDER[i], drawnNow() ? shapeOf() : "round"); }
 	for (const o of others) portrait(o);
 }
 // a frame's own small minimap, at its own place
 function portrait(o) {
-	const s = o.cv.clientWidth, q = Math.min(2, devicePixelRatio || 1), n = Math.round(s * q), key = [n, o.kind, look.shape, loaded].join();
+	const s = o.cv.clientWidth, q = Math.min(2, devicePixelRatio || 1), n = Math.round(s * q), key = [n, o.kind, shapeOf(), look.dyes[o.kind], loaded].join();
 	if (!s || key === o.key) return;
 	o.key = key; o.cv.width = o.cv.height = n;
-	const c = o.cv.getContext("2d"), l = { ...look, w: 310, h: 310, border: o.kind, bar: "straight", coords: false, tray: null, bare: true }, [w, h] = F.sizeOf(l), m = F.measure(l, w, h), e = m.ext, u = Math.min(s / (w + e.l + e.r), s / (h + e.t + e.b)), px = u * q, [x, y] = SHOW[o.kind].at, z = w * u / (1500 / YARD);
+	const c = o.cv.getContext("2d"), [lw, lh] = SIZES[shapeOf()], l = { ...look, w: lw, h: lh, border: o.kind, bar: "straight", coords: false, tray: null, bare: true }, [w, h] = F.sizeOf(l), m = F.measure(l, w, h), e = m.ext, u = Math.min(s / (w + e.l + e.r), s / (h + e.t + e.b)), px = u * q, [x, y] = SHOW[o.kind].at, z = Math.min(w, h) * u / (1500 / YARD);
 	c.imageSmoothingQuality = "high"; c.setTransform(px, 0, 0, px, (s / 2 + (e.l - e.r) / 2 * u) * q, (s / 2 + (e.t - e.b) / 2 * u) * q);
 	F.drawUnder(c, m); c.save(); c.beginPath(); if (m.round) c.arc(0, 0, m.hw, 0, TAU); else c.rect(-m.hw, -m.hh, m.w, m.h); c.clip();
 	c.scale(z / u, z / u); c.translate(-x, -y); land(c, x, y, s / 2 / z, s / 2 / z, z * q); c.restore();
 	const now = new Date(); F.drawOver(c, m, l, zoneAt([x, y]), (now.getHours() % 12 || 12) + ":" + String(now.getMinutes()).padStart(2, "0"), pic, px);
+	c.globalAlpha = .7; F.drawGlow(c, m, l, pic); c.globalAlpha = 1;
 }
-for (const [k, name] of [["round", "Round"], ["square", "Square"]]) choice($("frameshape"), shapeOf, k, s => { setShape(s); }, name);
+for (const [k, name] of [["round", "Round"], ["square", "Square"], ["wide", "Wide"], ["tall", "Tall"]]) choice($("frameshape"), shapeOf, k, setShape, name);
 
 for (const [k, name] of [["bottomLeft", "Bottom left"], ["bottomRight", "Bottom right"], ["topLeft", "Top left"], ["topRight", "Top right"]]) choice($("trayCorner"), () => tray.corner, k, v => { tray.corner = v; openTray(true); sync(); }, name);
 for (const [k, name] of [["left", "Left"], ["right", "Right"], ["above", "Above"], ["below", "Below"]]) choice($("traySide"), () => tray.side, k, v => { tray.side = v; openTray(true); sync(); }, name);
@@ -931,6 +972,7 @@ function recipe() {
 	const b = BORDERS[look.border], long = Math.max(look.w, look.h), square = look.shape !== "round", bar = barNow();
 	const rows = [["Appearance", "Shape", square ? "Square" : "Round"], ["Appearance", "Border", b.name]];
 	if (b.framed) rows.push(["Appearance", "Border Colour", look.colour.slice(1).toUpperCase(), look.colour], ["Appearance", "Border Thickness", look.thick]);
+	if (b.dye) rows.push(["Appearance", "Border Colour", colourNow().slice(1).toUpperCase(), colourNow()]);
 	rows.push(["Appearance", "Minimap Size", long]);
 	if (square && look.w !== look.h) rows.push(["Appearance", "Lock Aspect Ratio", `Off, then drag it to ${look.w} by ${look.h}`]);
 	if (square && !b.drawn) rows.push(["Appearance", "Rounded Corners", look.rounded ? "On" : "Off"]);
@@ -958,8 +1000,8 @@ function toHsv([r, g, b]) {
 	return { h: d ? h * 60 : hsv.h, s: v ? d / v : 0, v: v / 255 };
 }
 const fromHsv = ({ h, s, v }) => hex([5, 3, 1].map(n => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); }));
-// a colour picked: a border that takes none becomes Metallic
-function setColour(c) { mine = true; change({ colour: c, ...(BORDERS[look.border].framed ? {} : { border: "metallic" }) }); }
+// a colour picked: a frame with a coloured part has it there, and a border that takes none becomes Metallic
+function setColour(c) { mine = true; if (BORDERS[look.border].dye) { change({ dyes: { ...look.dyes, [look.border]: c } }); return; } change({ colour: c, ...(BORDERS[look.border].framed ? {} : { border: "metallic" }) }); }
 function pickAt(ev) {
 	const r = field.getBoundingClientRect(); hsv.s = clamp((ev.clientX - r.left) / r.width, 0, 1); hsv.v = 1 - clamp((ev.clientY - r.top) / r.height, 0, 1);
 	picking = true; setColour(fromHsv(hsv)); picking = false;
@@ -975,20 +1017,20 @@ field.addEventListener("keydown", ev => {
 });
 hue.oninput = () => { hsv.h = +hue.value % 360; if (hsv.s < .05) hsv.s = .75; if (hsv.v < .15) hsv.v = .85; picking = true; setColour(fromHsv(hsv)); picking = false; };
 code.oninput = () => { const m = /^#?([0-9a-f]{6})$/i.exec(code.value.trim()); if (m) setColour("#" + m[1].toLowerCase()); };
-code.onblur = () => { code.value = look.colour.slice(1).toUpperCase(); };
+code.onblur = () => { code.value = colourNow().slice(1).toUpperCase(); };
 thick.oninput = () => { mine = true; change({ thick: +thick.value, ...(BORDERS[look.border].framed ? {} : { border: "metallic" }) }); };
-for (const [name, c] of QUICK) { const b = choice($("quick"), () => BORDERS[look.border].framed ? look.colour : "", c, setColour); b.style.setProperty("--c", c); b.setAttribute("aria-label", name); b.title = name; }
+for (const [row, more] of [[$("quick"), []], [$("framedye"), [["Jade", BORDERS.ornate.dye], ["Turquoise", BORDERS.vintage.dye]]]]) for (const [name, c] of [...more, ...QUICK]) { const b = choice(row, () => BORDERS[look.border].framed || BORDERS[look.border].dye ? colourNow() : "", c, setColour); b.style.setProperty("--c", c); b.setAttribute("aria-label", name); b.title = name; }
 
 function sync() {
 	for (const [b, get, v] of picks) b.setAttribute("aria-pressed", get() === v);
 	bars[1].disabled = look.shape !== "round" || drawnNow();
 	$("rounded").checked = look.rounded; $("rounded").disabled = look.shape === "round" || !!drawnNow();
-	if (!picking) Object.assign(hsv, toHsv(F.rgb(look.colour)));
-	field.style.setProperty("--hue", `hsl(${hsv.h} 100% 50%)`); field.style.setProperty("--x", hsv.s * 100 + "%"); field.style.setProperty("--y", (1 - hsv.v) * 100 + "%"); field.style.setProperty("--c", look.colour);
-	field.setAttribute("aria-valuetext", look.colour);
-	hue.value = hsv.h; if (document.activeElement !== code) code.value = look.colour.slice(1).toUpperCase();
+	if (!picking) Object.assign(hsv, toHsv(F.rgb(colourNow())));
+	field.style.setProperty("--hue", `hsl(${hsv.h} 100% 50%)`); field.style.setProperty("--x", hsv.s * 100 + "%"); field.style.setProperty("--y", (1 - hsv.v) * 100 + "%"); field.style.setProperty("--c", colourNow());
+	field.setAttribute("aria-valuetext", colourNow());
+	hue.value = hsv.h; if (document.activeElement !== code) code.value = colourNow().slice(1).toUpperCase();
 	thick.value = look.thick; $("thickOut").textContent = look.thick;
-	$("paint").classList.toggle("off", !BORDERS[look.border].framed);
+	$("paint").classList.toggle("off", !BORDERS[look.border].framed && !BORDERS[look.border].dye);
 	gap.value = look.gap; $("gapOut").textContent = look.gap; $("coords").checked = look.coords;
 }
 const gap = $("gap");
@@ -1033,8 +1075,9 @@ function enter(name) {
 	}
 	if (look.bare) {
 		if (!home) home = me();
+		if (!framesAhead) { framesAhead = true; ahead([...tilesAt(ORDER.map(k => SHOW[k].at)), ...ORDER.flatMap(k => [`frames/${k}-round.webp`, `frames/${k}-bar.webp`])]); }
 		player.route = waypoint ? player.route : []; player.wait = waypoint ? 0 : 1e9; stepAt = -1; chosen = mine && !!drawnNow();
-		if (chosen) showFrame(look.border, look.shape); else { kept = mine ? { ...look, bare: false } : null; showcase(); }
+		if (chosen) showFrame(look.border, shapeOf()); else { kept = mine ? { ...look, bare: false } : null; showcase(); }
 	} else if (!mine) change({ shape: s === "round" ? "round" : "square", w, h, ...to });
 	const inside = name === "dungeon";
 	if (inside !== den.on) { dissolve(); den.on = inside; den.s = 0; den.next = 0; closeMenu(); }
@@ -1053,7 +1096,8 @@ function follow() {
 	if (n >= 0) enter(scenes[n].dataset.scene);
 }
 
-for (const k of ["runestone", "serpent", "kraken"]) for (const p of ["round", "square", "bar"]) pic(`frames/${k}-${p}.webp`);
+let framesAhead = PHONE.matches;
+const tilesAt = places => [...new Set(places.flatMap(([x, y]) => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [Math.floor(x / W.tile) + i, Math.floor(y / W.tile) + j])).filter(([i, j]) => i >= 0 && j >= 0 && i < W.cols && j < W.rows).map(([i, j]) => `map/${i}_${j}.webp`)))];
 document.body.dataset.part = scene; glow(); sync(); recipe(); zoomTo(startAt(1000, look.w, look.h));
 requestAnimationFrame(frame);
 // what the parts further down use, fetched while nothing else is going on
@@ -1062,7 +1106,7 @@ function ahead(list) {
 	if (coming < 3) pic(list.shift());
 	setTimeout(ahead, 60, list);
 }
-if (!PHONE.matches) setTimeout(ahead, 4000, ["map/terrain.webp", "dungeon/2.webp", ...new Set([me(), ...Object.values(SHOW).map(s => s.at)].flatMap(([x, y]) => [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => [Math.floor(x / W.tile) + i, Math.floor(y / W.tile) + j])).filter(([i, j]) => i >= 0 && j >= 0 && i < W.cols && j < W.rows).map(([i, j]) => `map/${i}_${j}.webp`)))]);
+if (!PHONE.matches) setTimeout(ahead, 4000, ["map/terrain.webp", "dungeon/2.webp", ...["runestone-round", "runestone-round-glow", "runestone-bar", "serpent-round", "serpent-bar", "vintage-round", "vintage-round-dye", "vintage-bar", "vintage-bar-dye", "serpent-square", "serpent-square-glow"].map(n => `frames/${n}.webp`), ...tilesAt([me(), SHOW.runestone.at, SHOW.serpent.at])]);
 // for the moving pictures further down
 var LAND = { land, pic, route, CALM, stamp, arrow, AREAS };
 }

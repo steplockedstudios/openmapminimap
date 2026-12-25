@@ -38,7 +38,7 @@
 				<b>Your Look</b>
 				<a href="#shape">Size and Shape<small>Square, round, wide or tall</small></a>
 				<a href="#borders">Borders and Colours<small>Any colour, any thickness</small></a>
-				<a href="#frames">Frames<small>Runestone, Serpent and Kraken</small></a>
+				<a href="#frames">Frames<small>Eleven of them, and they glow</small></a>
 				<a href="#friends">UI Addons<small>EllesmereUI, DaylightUI, FlareUI</small></a>
 			</div>
 			<div>
@@ -69,7 +69,7 @@
 
 <canvas id="world" aria-hidden="true"></canvas>
 <div class="shade" aria-hidden="true"></div>
-<div class="mood" aria-hidden="true"><i data-of="runestone"></i><i data-of="serpent"></i><i data-of="kraken"></i></div>
+<div class="mood" aria-hidden="true"><i></i><i></i></div>
 
 <main>
 <div class="stage">
@@ -78,6 +78,7 @@
 		<canvas id="strip" aria-hidden="true"></canvas>
 		<div class="mapbox" id="mapbox">
 			<canvas id="map" tabindex="0" role="application" aria-label="A minimap you can try. Arrow keys look around, plus and minus zoom, Escape comes back to you."></canvas>
+			<div class="lit" aria-hidden="true"><canvas id="lit" hidden></canvas></div>
 			<div class="zoomers" id="zoomers">
 				<button type="button" id="in" aria-label="Zoom in"><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M6.500 1h4v5.500H16v4h-5.500V16h-4v-5.500H1v-4h5.500z"/></svg></button>
 				<button type="button" id="out" aria-label="Zoom out"><svg viewBox="0 0 17 17" aria-hidden="true"><path d="M1 6.500h15v4H1z"/></svg></button>
@@ -156,13 +157,17 @@
 			<div class="pin"><div class="showcase">
 				<div class="intro">
 					<h2>Frames with character</h2>
-					<p>Three of them, each round and square, with a zone bar to match.</p>
+					<p>Eleven of them, for a minimap of any shape and size. They glow, too.</p>
 				</div>
 				<button type="button" class="other" id="otherL"><canvas aria-hidden="true"></canvas><span></span></button>
 				<div class="now">
 					<p class="framename" id="frameName" aria-live="polite">Runestone</p>
 					<p id="frameWords"></p>
-					<div class="choices" id="frameshape" role="group" aria-label="Frame shape"></div>
+					<div class="shapeset">
+						<div class="choices" id="frameshape" role="group" aria-label="Frame shape"></div>
+						<div class="quick" id="framedye" role="group" aria-label="Its colour" hidden></div>
+					</div>
+					<div class="allframes" id="allframes" role="group" aria-label="All the frames"></div>
 				</div>
 				<button type="button" class="other" id="otherR"><canvas aria-hidden="true"></canvas><span></span></button>
 			</div></div>
