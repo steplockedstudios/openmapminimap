@@ -1,7 +1,7 @@
 // The minimap on this page: the painted map, its markers and everything you can do to it. Its frame is frame.js's.
 {
 const $ = id => document.getElementById(id);
-const box = $("mapbox"), canvas = $("map"), ctx = canvas.getContext("2d"), tip = $("tip"), menu = $("menu"), hint = $("hint"), zoomers = $("zoomers");
+const box = $("mapbox"), canvas = $("map"), paper = $("paper"), ctx = paper.getContext("2d"), tip = $("tip"), menu = $("menu"), hint = $("hint"), zoomers = $("zoomers");
 const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches, PHONE = matchMedia("(max-width: 860px)");
 const F = FRAME, BORDERS = F.BORDERS, SERIF = F.SERIF;
 const W = WORLD, YARD = W.yard, NEAR = 500, FAR = 10000, STOCK = 233, TAU = Math.PI * 2;
@@ -35,6 +35,7 @@ const FRESH = { w: 198, h: 198, rounded: false, border: "dark", colour: "#f5c55a
 const look = { shape: "square", ...FRESH, tray: null, dyes: {} };
 let hintUp = -1;
 const BIGGEST = 2.4;     // on a large screen the minimap and its buttons grow to this and no further
+let bleed = 0;           // how far the picture reaches past the box each way, for the shadow and light round a frame
 let room = 280;          // the units across the box, at the closest a look is seen
 const SIZES = { square: [310, 310], round: [310, 310], wide: [340, 206], tall: [206, 330] };
 let mine = false, footsteps = true, yards = 1000, wanted = 1000, peeking = false, turning = false, turn = 0, always = false, areas = true;
@@ -227,10 +228,13 @@ let tint = 0;
 function land(c, vx, vy, rx, ry, s) {
 	const all = pic("map/all.webp"), T = W.tile;
 	if (all) {
+		// (past the picture's edges the rest of the continent and the sea round it, seen from far enough out to need no more)
+		const more = (vx - rx < 0 || vy - ry < 0 || vx + rx > W.w || vy + ry > W.h) && pic("map/beyond.webp");
+		if (more) c.drawImage(more, -7 * T, -7 * T, 24 * T, 21 * T);
 		c.drawImage(all, 0, 0, W.w, W.h);
-		// (past its north and west edges only sea: the picture's own, turned over)
-		if (vy - ry < 0) { c.save(); c.scale(1, -1); c.drawImage(all, 0, 0, W.w, W.h); c.restore(); }
-		if (vx - rx < 0) { c.save(); c.scale(-1, 1); c.drawImage(all, 0, 0, W.w, W.h); if (vy - ry < 0) { c.scale(1, -1); c.drawImage(all, 0, 0, W.w, W.h); } c.restore(); }
+		// (past its north and west edges only sea: until that's here, the picture's own, turned over)
+		if (!more && vy - ry < 0) { c.save(); c.scale(1, -1); c.drawImage(all, 0, 0, W.w, W.h); c.restore(); }
+		if (!more && vx - rx < 0) { c.save(); c.scale(-1, 1); c.drawImage(all, 0, 0, W.w, W.h); if (vy - ry < 0) { c.scale(1, -1); c.drawImage(all, 0, 0, W.w, W.h); } c.restore(); }
 	}
 	if (s <= .36) return;
 	for (let j = Math.max(0, Math.floor((vy - ry) / T)); j <= Math.min(W.rows - 1, Math.floor((vy + ry) / T)); j++)
@@ -305,7 +309,7 @@ function toRoom(floor, room, by) {
 }
 function drawDen() {
 	const g = geo, k = den.s, p = pic(`dungeon/${den.floor + 1}.webp`);
-	ctx.setTransform(g.u * dpr, 0, 0, g.u * dpr, g.cx * dpr, g.cy * dpr);
+	ctx.setTransform(g.u * dpr, 0, 0, g.u * dpr, (g.cx + bleed) * dpr, (g.cy + bleed) * dpr);
 	ctx.fillStyle = "rgb(33 28 20)"; ctx.fillRect(-g.w, -g.h, g.w * 2, g.h * 2);
 	ctx.save(); ctx.scale(k, k); ctx.translate(-den.x, -den.y);
 	if (p) ctx.drawImage(p, 0, 0, ...PAGE);
@@ -318,7 +322,7 @@ function drawDen() {
 	ctx.font = `700 11.5px ${SERIF}`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
 	say(`${SCARLET[den.floor][0]}  ${den.floor + 1} / ${SCARLET.length}`, 0, y, "#fff");
 	say("<", -70, y, "#ffd21f"); say(">", 70, y, "#ffd21f");
-	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.setTransform(dpr, 0, 0, dpr, bleed * dpr, bleed * dpr);
 }
 const denArrows = () => M.hh - F.clearIn(M) - (M.round ? 20 : 12);
 let shown = [];          // the markers drawn, for the mouse
@@ -449,38 +453,38 @@ function frameLayers() {
 	if (key === layerKey) return;
 	layerKey = key;
 	// (its light is a picture of its own over the map, brought up and down by the page's styles)
-	const small = Math.round(canvas.width / 2), k = g.u * dpr / 2;
+	const small = Math.round(paper.width / 2), k = g.u * dpr / 2;
 	if (lit.width !== small) lit.width = lit.height = small;
-	const q = lit.getContext("2d"); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, small, small); q.setTransform(k, 0, 0, k, g.cx * dpr / 2, g.cy * dpr / 2);
+	const q = lit.getContext("2d"); q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, small, small); q.setTransform(k, 0, 0, k, (g.cx + bleed) * dpr / 2, (g.cy + bleed) * dpr / 2);
 	lit.hidden = !F.drawGlow(q, M, l, pic);
 	layers.forEach((cv, i) => {
-		if (cv.width !== canvas.width) cv.width = cv.height = canvas.width;
+		if (cv.width !== paper.width) cv.width = cv.height = paper.width;
 		const c = cv.getContext("2d"), px = g.u * dpr;
 		c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.imageSmoothingQuality = "high";
-		c.setTransform(px, 0, 0, px, g.cx * dpr, g.cy * dpr);
+		c.setTransform(px, 0, 0, px, (g.cx + bleed) * dpr, (g.cy + bleed) * dpr);
 		if (i) F.drawOver(c, M, l, zone, time, pic, px); else F.drawUnder(c, M);
 	});
 }
 function draw() {
 	const g = geo, e = eye(), px = g.u * dpr;
 	frameLayers();
-	ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+	ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, paper.width, paper.height);
 	ctx.drawImage(layers[0], 0, 0);
 	ctx.imageSmoothingQuality = "high";
 	ctx.save();
 	// (cut to its shape, a hair inside a border's outer edge)
-	ctx.setTransform(px, 0, 0, px, g.cx * dpr, g.cy * dpr);
+	ctx.setTransform(px, 0, 0, px, (g.cx + bleed) * dpr, (g.cy + bleed) * dpr);
 	if (M.r) { const b = F.block(M); F.trace(ctx, { ...b, x0: b.x0 + .4, y0: b.y0 + .4, x1: b.x1 - .4, y1: b.y1 - .4 }); ctx.clip(); }
 	ctx.beginPath(); if (M.round) ctx.arc(0, 0, M.hw - (M.border === "none" ? 0 : .4), 0, TAU); else ctx.rect(-M.hw, -M.hh, M.w, M.h); ctx.clip();
-	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.setTransform(dpr, 0, 0, dpr, bleed * dpr, bleed * dpr);
 	ctx.fillStyle = "#85857f"; ctx.fillRect(0, 0, C, C);
 	if (den.on) { shown = []; drawDen(); } else { drawMap(e); drawMarkers(e); }
 	ctx.restore();
 	ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(layers[1], 0, 0);
-	ctx.setTransform(px, 0, 0, px, g.cx * dpr, g.cy * dpr); drawTray(ctx); drawButtons(ctx); F.drawCoords(ctx, M, coords());
+	ctx.setTransform(px, 0, 0, px, (g.cx + bleed) * dpr, (g.cy + bleed) * dpr); drawTray(ctx); drawButtons(ctx); F.drawCoords(ctx, M, coords());
 	if (old) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = oldAt; ctx.drawImage(old, 0, 0); ctx.globalAlpha = 1; }
 	F.zoomers(M).forEach((p, i) => { const b = zoomers.children[i]; b.style.transform = `translate(${g.cx + p[0] * g.u}px, ${g.cy + p[1] * g.u}px) translate(-50%, -50%)`; b.style.setProperty("--u", g.u + "px"); });
-	write(readout, say(Math.round(yards / 10) * 10) + " across");
+	write(readout, say(Math.round(yards / 20) * 10) + " to the edge");
 	const more = yards * yards * M.w * M.h / Math.min(M.w, M.h) ** 2 * (M.round ? Math.PI / 4 : 1) / (Math.PI * STOCK * STOCK);
 	write(timesOut, more < 1.5 ? "About what the game's own minimap shows" : `${Math.round(more).toLocaleString("en-US")} times the land the game's own minimap shows`);
 }
@@ -488,7 +492,7 @@ const write = (n, s) => { if (n.textContent !== s) n.textContent = s; };
 // the picture as it is now, faded out over what comes next
 function dissolve() {
 	if (CALM || !geo) return;
-	const c = document.createElement("canvas"); c.width = c.height = canvas.width; c.getContext("2d").drawImage(canvas, 0, 0);
+	const c = document.createElement("canvas"); c.width = c.height = paper.width; c.getContext("2d").drawImage(paper, 0, 0);
 	old = c; oldAt = 1; dirty = true;
 	lit.parentNode.animate([{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: 1 }], 800);
 }
@@ -674,11 +678,11 @@ new IntersectionObserver(l => {
 	const inside = den.on; den.on = false;
 	for (let i = 0; i < 40; i++) step(.05, performance.now());
 	old = null;
-	recipe(); draw(); den.on = inside; dirty = true; mineCard.width = mineCard.height = canvas.width; const c = mineCard.getContext("2d"); c.drawImage(canvas, 0, 0);
-	if (!lit.hidden) { c.globalCompositeOperation = "lighter"; c.globalAlpha = .7; c.drawImage(lit, 0, 0, canvas.width, canvas.height); }
+	recipe(); draw(); den.on = inside; dirty = true; mineCard.width = mineCard.height = paper.width; const c = mineCard.getContext("2d"); c.drawImage(paper, 0, 0);
+	if (!lit.hidden) { c.globalCompositeOperation = "lighter"; c.globalAlpha = .7; c.drawImage(lit, 0, 0, paper.width, paper.height); }
 }).observe(mineCard);
 new ResizeObserver(() => {
-	C = box.clientWidth; dpr = Math.min(2, devicePixelRatio || 1); canvas.width = canvas.height = Math.round(C * dpr); geo = null; dirty = true;
+	C = box.clientWidth; dpr = Math.min(2, devicePixelRatio || 1); bleed = Math.round(C * .11); box.style.setProperty("--bleed", bleed + "px"); paper.width = paper.height = Math.round((C + 2 * bleed) * dpr); geo = null; dirty = true;
 }).observe(box);
 setInterval(() => { dirty = true; }, 15000);
 
@@ -687,10 +691,13 @@ const at = ev => { const r = canvas.getBoundingClientRect(), k = C / r.width || 
 const onMap = p => { const [x, y] = unit(p); return M.round ? Math.hypot(x, y) < M.hw : Math.abs(x) < M.hw && Math.abs(y) < M.hh; };
 // near enough for its buttons to show: anywhere over the frame and the buttons round it
 const near = p => { const [x, y] = unit(p), d = M.past + M.gap + 18; return M.round ? Math.hypot(x, y) < M.hw + d : Math.abs(x) < M.hw + d && Math.abs(y) < M.hh + d; };
+// anywhere on the minimap: the map, its frame and its zone bar
+const over = p => { const [x, y] = unit(p), d = M.past + 4; return Math.abs(x) < M.hw + d && y > -M.hh - 4 - (M.under ? M.other : M.over) && y < M.hh + 4 + (M.under ? M.over : M.other); };
 let drag = null, held = null;
-// (the wheel zooms once you've moved the mouse on the minimap; scrolling down the page past it, it doesn't)
+// (the wheel zooms once you've moved the mouse on the minimap or clicked it, for as long as the mouse is on it, at either
+// end of the zoom too; scrolling down the page past it, it doesn't)
 // Until then the page doesn't wait on the minimap to scroll at all.
-let armed = false, scrolled = 0, strayed = 0, zoomed = 0;
+let armed = false, scrolled = 0, strayed = 0;
 function arm(on) {
 	strayed = 0;
 	if (on === armed) return;
@@ -762,6 +769,7 @@ canvas.addEventListener("pointerdown", ev => {
 	}
 	const b = placing || ev.ctrlKey ? null : buttonAt(p), e = b || placing || ev.ctrlKey ? null : edgeAt(p, touch);
 	if (!b && !e && !onMap(p)) { if (touch) hover = near(p); return; }
+	if (!touch) arm(true);
 	canvas.setPointerCapture(ev.pointerId); touches.set(ev.pointerId, p); if (touch) hover = true;
 	if (touches.size === 2) { const [a, z] = [...touches.values()]; held = null; drag = { pinch: dist(a, z), from: wanted }; return; }
 	if (b) { held = b; dirty = true; return; }
@@ -774,7 +782,7 @@ box.addEventListener("pointermove", ev => { if (ev.pointerType === "mouse") hove
 box.addEventListener("pointerleave", ev => { if (ev.pointerType === "mouse") { hover = false; dirty = true; } });
 canvas.addEventListener("pointermove", ev => {
 	const p = at(ev); pointer = ev.pointerType === "mouse" ? p : null;
-	if (!armed && performance.now() - scrolled > 400 && (strayed += Math.hypot(ev.movementX, ev.movementY)) > 36) arm(true);
+	if (!armed && performance.now() - scrolled > 400 && (strayed += Math.hypot(ev.movementX, ev.movementY)) > 16) arm(true);
 	if (touches.has(ev.pointerId)) touches.set(ev.pointerId, p);
 	if (held) {
 		const q = unit(p); held.x = q[0]; held.y = q[1];
@@ -807,16 +815,9 @@ canvas.addEventListener("pointerup", letGo);
 canvas.addEventListener("pointercancel", letGo);
 canvas.addEventListener("pointerleave", () => { pointer = null; tip.hidden = true; dirty = true; arm(false); });
 function wheel(ev) {
-	if (ev.ctrlKey || !onMap(at(ev))) return;
-	if (den.on) {
-		if (den.step === (ev.deltaY > 0 ? 2 : 1)) { if (performance.now() - zoomed < 450) { zoomed = performance.now(); ev.preventDefault(); } return; }
-		zoomed = performance.now(); ev.preventDefault(); den.tour = false; denStep(ev.deltaY > 0 ? 2 : 1); return;
-	}
-	// (at either end of the zoom the page scrolls on, but not in the same turn of the wheel)
-	const now = performance.now(), end = (ev.deltaY > 0 && wanted >= FAR) || (ev.deltaY < 0 && wanted <= closest());
-	if (end && now - zoomed > 450) return;
-	zoomed = now; ev.preventDefault();
-	if (end) return;
+	if (ev.ctrlKey || !over(at(ev))) return;
+	ev.preventDefault();
+	if (den.on) { const to = ev.deltaY > 0 ? 2 : 1; if (den.step !== to) { den.tour = false; denStep(to); } return; }
 	zoomTo(wanted * Math.exp(clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -120, 120) * .0024));
 }
 function drop(p) {
@@ -882,12 +883,12 @@ function change(to) {
 	if ([look.shape, look.border, look.rounded, look.bar, shapeOf()].join() !== before) dissolve();
 	sync(); glow(); dirty = true;
 }
-function setShape(s) { const [w, h] = SIZES[s]; if (scene === "frames") { chosen = true; kept = null; } change({ shape: s === "round" ? "round" : "square", w, h }); }
+function setShape(s) { const [w, h] = SIZES[s]; if (scene === "frames") kept = null; change({ shape: s === "round" ? "round" : "square", w, h }); }
 for (const [k, name] of [["square", "Square"], ["round", "Round"], ["wide", "Wide"], ["tall", "Tall"]]) choice($("shapes"), shapeOf, k, setShape, name);
 const barNow = () => look.bar === "curved" && (look.shape !== "round" || drawnNow()) ? "straight" : look.bar;
 const bars = [["straight", "Straight"], ["curved", "Curved"], ["text", "Text only"], ["hidden", "Hidden"]].map(([k, name]) => choice($("bars"), barNow, k, v => change({ bar: v }), name));
 for (const k of ["dark", "metallic", "jewel", "none"]) choice($("kinds"), () => look.border, k, v => change({ border: v }), BORDERS[k].name);
-// the frame that's on, large, the ones before and after it at its sides, and all of them in a row under it
+// the frame that's on, large, and the ones before and after it at its sides
 const wrap = i => ORDER[(i + ORDER.length) % ORDER.length], moods = [...document.querySelectorAll(".mood i")];
 const others = [$("otherL"), $("otherR")].map(b => ({ b, cv: b.querySelector("canvas"), name: b.querySelector("span"), key: "", kind: "" }));
 function showFrame(kind, shape) {
@@ -904,9 +905,6 @@ function showFrame(kind, shape) {
 	const i = ORDER.indexOf(kind);
 	others.forEach((o, n) => { o.kind = wrap(i + (n ? 1 : -1)); o.name.textContent = BORDERS[o.kind].name; o.b.setAttribute("aria-label", `Show the ${BORDERS[o.kind].name} frame`); if (!CALM) o.cv.animate([{ opacity: 0, transform: `translateX(${n ? 60 : -60}px) scale(.86)` }, {}], { duration: 700, easing: "cubic-bezier(.2, .8, .3, 1)" }); });
 	if (!waypoint) fly = { from: me(), to: SHOW[kind].at, t: 0 };
-	// (its button in the row, brought to the row's middle where the row is longer than the screen)
-	const row = $("allframes"), b = row.children[i];
-	row.scrollTo({ left: b.offsetLeft + b.offsetWidth / 2 - row.clientWidth / 2, behavior: CALM ? "auto" : "smooth" });
 	$("framedye").hidden = !BORDERS[kind].dye;
 	fitFrame();
 }
@@ -919,11 +917,6 @@ function fitFrame() {
 }
 addEventListener("resize", () => { if (scene === "frames") fitFrame(); });
 for (const o of others) o.b.onclick = () => { mine = chosen = true; kept = null; showFrame(o.kind, shapeOf()); };
-for (const k of ORDER) {
-	const img = new Image(72, 72), b = choice($("allframes"), () => look.border, k, () => { chosen = true; kept = null; showFrame(k, shapeOf()); }, img);
-	img.alt = ""; img.loading = "lazy"; img.src = `img/frames/${k}-thumb.webp`; b.setAttribute("aria-label", BORDERS[k].name); b.title = BORDERS[k].name;
-	b.onpointerenter = b.onfocus = () => { pic(`frames/${k}-${look.shape}.webp`); if (look.shape === "round") pic(`frames/${k}-bar.webp`); };
-}
 // scrolling through it steps from one to the next, until you pick one yourself
 function showcase() {
 	// (on a phone the last has had its turn before the words start to scroll away)
@@ -933,10 +926,10 @@ function showcase() {
 }
 // a frame's own small minimap, at its own place
 function portrait(o) {
-	const s = o.cv.clientWidth, q = Math.min(2, devicePixelRatio || 1), n = Math.round(s * q), key = [n, o.kind, shapeOf(), look.dyes[o.kind], loaded].join();
+	const s = o.cv.clientWidth, d = s / 1.22, q = Math.min(2, devicePixelRatio || 1), n = Math.round(s * q), key = [n, o.kind, shapeOf(), look.dyes[o.kind], loaded].join();
 	if (!s || key === o.key) return;
 	o.key = key; o.cv.width = o.cv.height = n;
-	const c = o.cv.getContext("2d"), [lw, lh] = SIZES[shapeOf()], l = { ...look, w: lw, h: lh, border: o.kind, bar: "straight", coords: false, tray: null, bare: true }, [w, h] = F.sizeOf(l), m = F.measure(l, w, h), e = m.ext, u = Math.min(s / (w + e.l + e.r), s / (h + e.t + e.b)), px = u * q, [x, y] = SHOW[o.kind].at, z = Math.min(w, h) * u / (1500 / YARD);
+	const c = o.cv.getContext("2d"), [lw, lh] = SIZES[shapeOf()], l = { ...look, w: lw, h: lh, border: o.kind, bar: "straight", coords: false, tray: null, bare: true }, [w, h] = F.sizeOf(l), m = F.measure(l, w, h), e = m.ext, u = Math.min(d / (w + e.l + e.r), d / (h + e.t + e.b)), px = u * q, [x, y] = SHOW[o.kind].at, z = Math.min(w, h) * u / (1500 / YARD);
 	c.imageSmoothingQuality = "high"; c.setTransform(px, 0, 0, px, (s / 2 + (e.l - e.r) / 2 * u) * q, (s / 2 + (e.t - e.b) / 2 * u) * q);
 	F.drawUnder(c, m); c.save(); c.beginPath(); if (m.round) c.arc(0, 0, m.hw, 0, TAU); else c.rect(-m.hw, -m.hh, m.w, m.h); c.clip();
 	c.scale(z / u, z / u); c.translate(-x, -y); land(c, x, y, s / 2 / z, s / 2 / z, z * q); c.restore();

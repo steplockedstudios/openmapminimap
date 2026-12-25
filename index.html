@@ -77,6 +77,7 @@
 	<div class="mapside" id="mapside">
 		<canvas id="strip" aria-hidden="true"></canvas>
 		<div class="mapbox" id="mapbox">
+			<canvas class="paper" id="paper" aria-hidden="true"></canvas>
 			<canvas id="map" tabindex="0" role="application" aria-label="A minimap you can try. Arrow keys look around, plus and minus zoom, Escape comes back to you."></canvas>
 			<div class="lit" aria-hidden="true"><canvas id="lit" hidden></canvas></div>
 			<div class="zoomers" id="zoomers">
@@ -103,7 +104,7 @@
 			<h2>Zoom far out</h2>
 			<p>The mouse wheel keeps going where the game's minimap stops, out to 5,000 yards on every side of you. That's more than 20 times as far. Your arrow stays clear, and your party shows in their class colours, with an arrow on the edge for anyone off the map.</p>
 			<div class="panel">
-				<label class="slider" for="yards"><span>Zoom</span><output id="yardsOut" for="yards">1,000 yards across</output></label>
+				<label class="slider" for="yards"><span>Zoom</span><output id="yardsOut" for="yards">500 yards to the edge</output></label>
 				<input type="range" id="yards" min="0" max="100" value="30">
 				<p class="times" id="times"></p>
 				<button type="button" class="key" id="peek">Hold to peek</button>
@@ -167,7 +168,6 @@
 						<div class="choices" id="frameshape" role="group" aria-label="Frame shape"></div>
 						<div class="quick" id="framedye" role="group" aria-label="Its colour" hidden></div>
 					</div>
-					<div class="allframes" id="allframes" role="group" aria-label="All the frames"></div>
 				</div>
 				<button type="button" class="other" id="otherR"><canvas aria-hidden="true"></canvas><span></span></button>
 			</div></div>

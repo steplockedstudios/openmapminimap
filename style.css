@@ -106,16 +106,11 @@ main, footer { transition: opacity .3s; }
 .shapeset .choices button { min-height: 40px; }
 .shapeset .quick { margin: 0; }
 .shapeset .quick[hidden] { display: none; }
-.allframes { display: flex; gap: 4px; max-width: 100%; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
-.allframes::-webkit-scrollbar { display: none; }
-.allframes button { flex: none; width: 68px; height: 68px; padding: 3px; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; opacity: .72; transition: opacity .2s, background .2s; }
-.allframes img { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 4px rgb(0 0 0 / .7)); }
-.allframes button:hover { opacity: 1; }
-.allframes [aria-pressed=true] { opacity: 1; border-color: var(--blue); background: rgb(17 18 21 / .5); }
-.on .other, .on .now .choices, .on .now .quick, .on .now .allframes { pointer-events: auto; }
+.on .other, .on .now .choices, .on .now .quick { pointer-events: auto; }
 .other { grid-area: left; display: grid; justify-items: center; gap: 6px; width: min(100%, 38vh); padding: 0; border: 0; background: none; color: var(--ink); font: 700 clamp(18px, 1.6vw, 23px)/1.3 var(--display); text-shadow: 0 1px 2px #000, 0 2px 12px #000; cursor: pointer; opacity: .8; transition: opacity .25s, scale .25s; }
 #otherR { grid-area: right; }
-.other canvas { display: block; width: 100%; aspect-ratio: 1; filter: drop-shadow(0 14px 26px rgb(0 0 0 / .6)); }
+/* (larger than its place, so a frame's shadow and light aren't cut off) */
+.other canvas { display: block; width: 122%; margin: -11%; pointer-events: none; aspect-ratio: 1; filter: drop-shadow(0 14px 26px rgb(0 0 0 / .6)); }
 .other:hover { opacity: 1; scale: 1.05; }
 [data-part=frames] .mapbox { scale: var(--fit, .6); translate: 0 var(--lift, 0); }
 [data-part=frames] .hint { visibility: hidden; }
@@ -123,11 +118,13 @@ main, footer { transition: opacity .3s; }
 /* (nothing shows until the map has loaded, and then it all comes in together) */
 .live:not(.here) .mapbox, .live:not(.here) .hint, .live:not(.here) #world, .live:not(.here) #strip { opacity: 0; transition: none; }
 .mapbox { position: relative; width: min(100%, calc(100vh - var(--head) - 52px), var(--big, 780px)); aspect-ratio: 1; }
+/* the minimap is drawn on a canvas that reaches past its box, so the shadow and light round it aren't cut off */
+.paper, #lit { position: absolute; left: calc(-1 * var(--bleed, 0px)); top: calc(-1 * var(--bleed, 0px)); width: calc(100% + 2 * var(--bleed, 0px)); height: calc(100% + 2 * var(--bleed, 0px)); pointer-events: none; }
 #map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
 #map:active { cursor: grabbing; }
 /* a frame's own light, up and down as in the game */
 .lit { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: plus-lighter; }
-#lit { display: block; width: 100%; height: 100%; }
+#lit { display: block; }
 #lit[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { #lit { animation: lit 1.5s ease-in-out infinite alternate; } }
 @keyframes lit { to { opacity: .35; } }
@@ -209,7 +206,7 @@ input[type=range] { width: 100%; height: 28px; margin: -8px 0 0; accent-color: v
 /* the minimap you've made, and its settings */
 .yours { background: rgb(33 35 39 / .95); }
 .inner { max-width: var(--page); margin: 0 auto; padding: clamp(48px, 6vw, 84px) var(--gutter); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: clamp(28px, 6vw, 96px); }
-#minePic { width: 100%; max-width: 560px; height: auto; aspect-ratio: 1; justify-self: center; }
+#minePic { width: 100%; max-width: 640px; height: auto; aspect-ratio: 1; justify-self: center; }
 .inner p { margin-top: 12px; color: var(--soft); }
 .recipe h3 { margin: 24px 0 0; font: 600 16px/1.3 var(--body); color: var(--blue); }
 .recipe dl { margin-top: 8px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -284,8 +281,6 @@ footer p + p { margin-top: 6px; }
 	.intro h2, .now .framename { font-size: 28px; }
 	.now { gap: 2px; }
 	.shapeset { margin-top: 6px; }
-	.allframes { margin-top: 4px; }
-	.allframes button { width: 54px; height: 54px; }
 }
 @media (max-width: 1180px) { .top, .top nav { gap: 16px; } }
 /* too narrow for the row of links: one button opens them all */
@@ -343,8 +338,6 @@ footer p + p { margin-top: 6px; }
 	.other { width: min(100%, 17vh); font-size: 17px; gap: 2px; }
 	.now .framename { font-size: 29px; }
 	.shapeset { margin-top: 6px; }
-	.allframes { margin-top: 4px; }
-	.allframes button { width: 54px; height: 54px; }
 	.two, .inner, .friends .head { grid-template-columns: minmax(0, 1fr); }
 	.trio { grid-template-columns: minmax(0, 1fr); }
 	.trio canvas { max-width: 400px; margin: 0 auto; }

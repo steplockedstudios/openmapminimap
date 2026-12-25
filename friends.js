@@ -94,7 +94,7 @@ const toSlider = y => Math.log(y / NEAR) / Math.log(FAR / NEAR) * 100;
 function zoom(y) { view.want = clamp(y, NEAR, FAR); view.free = performance.now() + 9000; }
 slider.oninput = () => zoom(NEAR * Math.pow(FAR / NEAR, slider.value / 100));
 // (as with the big one: the wheel is theirs only once the mouse has moved on one of them)
-let armed = null, scrolled = 0, strayed = 0, turned = 0, drag = null;
+let armed = null, scrolled = 0, strayed = 0, drag = null;
 function arm(cv) {
 	strayed = 0;
 	if (cv === armed) return;
@@ -104,18 +104,15 @@ function arm(cv) {
 }
 function wheel(ev) {
 	if (ev.ctrlKey) return;
-	const now = performance.now(), end = (ev.deltaY > 0 && view.want >= FAR) || (ev.deltaY < 0 && view.want <= NEAR);
-	if (end && now - turned > 450) return;
-	turned = now; ev.preventDefault();
-	if (!end) zoom(view.want * Math.exp(clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -120, 120) * .0024));
+	ev.preventDefault(); zoom(view.want * Math.exp(clamp(ev.deltaY * (ev.deltaMode ? 30 : 1), -120, 120) * .0024));
 }
 addEventListener("scroll", () => { arm(null); scrolled = performance.now(); }, { passive: true });
 for (const s of suites) {
 	seen.observe(s.cv);
 	const scale = () => WIDE / s.cv.clientWidth;
-	s.cv.addEventListener("pointerdown", ev => { if (ev.button) return; s.cv.setPointerCapture(ev.pointerId); drag = { x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y }; view.free = performance.now() + 9000; });
+	s.cv.addEventListener("pointerdown", ev => { if (ev.button) return; if (ev.pointerType !== "touch") arm(s.cv); s.cv.setPointerCapture(ev.pointerId); drag = { x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y }; view.free = performance.now() + 9000; });
 	s.cv.addEventListener("pointermove", ev => {
-		if (armed !== s.cv && performance.now() - scrolled > 400 && (strayed += Math.hypot(ev.movementX, ev.movementY)) > 36) arm(s.cv);
+		if (armed !== s.cv && performance.now() - scrolled > 400 && (strayed += Math.hypot(ev.movementX, ev.movementY)) > 16) arm(s.cv);
 		if (!drag) return;
 		const k = view.yards / YARD / 250 * scale(); view.x = clamp(me[0] + drag.vx - (ev.clientX - drag.x) * k, 300, W.w - 300) - me[0]; view.y = clamp(me[1] + drag.vy - (ev.clientY - drag.y) * k, 300, W.h - 300) - me[1];
 	});
@@ -133,7 +130,7 @@ function frame(ms) {
 	view.yards = CALM ? view.want : Math.exp(lerp(Math.log(view.yards), Math.log(view.want), 1 - Math.pow(.02, dt)));
 	if (!drag && ms > view.back) { const k = CALM ? 0 : Math.pow(.02, dt); view.x *= k; view.y *= k; }
 	if (document.activeElement !== slider || ms > view.free) slider.value = toSlider(view.yards);
-	const text = (Math.round(view.yards / 50) * 50).toLocaleString("en-US") + " yards across"; if (out.textContent !== text) out.textContent = text;
+	const text = (Math.round(view.yards / 100) * 50).toLocaleString("en-US") + " yards to the edge"; if (out.textContent !== text) out.textContent = text;
 	for (const s of suites) if (s.on) {
 		const q = Math.min(2, devicePixelRatio || 1), w = s.cv.clientWidth, n = Math.round(w * q), h = Math.round(s.cv.clientHeight * q), k = n / WIDE;
 		if (s.cv.width !== n || s.cv.height !== h) { s.cv.width = n; s.cv.height = h; }
